@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+- **Protocol compliance checks in the waveform viewer.** When signals are decoded as APB, AXI4-Lite, AXI-Stream, valid/ready handshake, I²C, AHB-Lite or Wishbone, the viewer now also checks the bus rules (address/data held stable through a transfer, `valid` not dropped before `ready`, SDA stable while SCL is high, `STB` only asserted with `CYC`, …). Violations show as red rows in the transaction stream with a `⚠ N protocol violation(s)` summary and hint banner.
+- **Transaction-level waveform diff.** `Wave: Diff` now asks whether to compare raw values or decoded transactions; the decoded mode guesses roles per run, decodes both, and reports the first differing transaction and the per-run violation counts in the *10xEngineer Wave Diff* output channel.
+- **Exact wide-bus values.** Bus values are formatted straight from their raw bits via BigInt, so 64-bit (and wider) addresses/data no longer lose precision above 2^53. SPI frames accumulate with BigInt as well.
+- **Transaction filter fixed.** The transaction-table filter now matches on the decoded fields (decoder, kind, address, data, info, error) instead of the raw JSON, and understands `error` / `violation` keywords.
+- **Hardened VCD + diff parsing.** `$timescale` tolerates a space before the unit and fractional multipliers (`1 ns`, `10ns`, `2.5 ns`); value normalization in the diff collapses all-x / all-z and leading zeros consistently.
+
 ## 0.20.0
 - **Testbench folders renamed** for clarity (legacy `tb/`, `uvm/`, `cocotb/` still discovered and run):
   - Simple SV → `simple_sv_tb/`

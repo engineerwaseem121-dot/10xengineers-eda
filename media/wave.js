@@ -1146,8 +1146,9 @@
     decoders.forEach(dc => {
       const sig = {}; let ok = true;
       for (const [role, p] of Object.entries(dc.map)) { if (!p) continue; const d = sigOf(p); if (!d) { ok = false; break; } sig[role] = d; }
-      if (!ok) { dc.tx = []; return; }
+      if (!ok) { dc.tx = []; dc.viol = []; return; }
       try { dc.tx = WT.DECODERS[dc.proto].decode(sig, dc.params || {}) || []; dc.err = ''; } catch (e) { dc.tx = []; dc.err = String(e.message || e); }
+      try { dc.viol = WT.checkProtocol(dc.proto, sig, dc.params || {}) || []; } catch (e) { dc.viol = []; }
     });
     if (activeTab === 'tx') renderTx();
   }
@@ -1163,19 +1164,27 @@
     let h = `<div class="tbar"><select id="decProto">${protoOpts}</select><button id="decAdd">＋ Add decoder (auto-map signals)</button><input id="txFilter" type="text" placeholder="filter transactions (e.g. WRITE, 0x40, error)" value="${esc(txFilter)}"><button id="txCsv">Copy CSV</button></div>`;
     decoders.forEach(dc => {
       const D = WT.DECODERS[dc.proto];
-      h += `<details class="dec" open><summary><b>${esc(D.label)} #${dc.id}</b> · ${dc.tx.length} transaction(s)${dc.err ? ` · <span class="bad">${esc(dc.err)}</span>` : ''} <button data-decdel="${dc.id}">Remove</button></summary><div class="roles">`;
+      const nv = (dc.viol || []).length;
+      h += `<details class="dec" open><summary><b>${esc(D.label)} #${dc.id}</b> · ${dc.tx.length} transaction(s)${nv ? ` · <span class="bad">⚠ ${nv} protocol violation(s)</span>` : ''}${dc.err ? ` · <span class="bad">${esc(dc.err)}</span>` : ''} <button data-decdel="${dc.id}">Remove</button></summary><div class="roles">`;
       D.roles.forEach(r => { h += `<label>${r}<select data-dec="${dc.id}" data-role="${r}">${varOptions(dc.map[r])}</select></label>`; });
       Object.entries(D.params || {}).forEach(([p, def]) => { h += `<label>${p}<input type="text" data-dec="${dc.id}" data-param="${p}" value="${esc(dc.params && dc.params[p] != null ? dc.params[p] : def)}"></label>`; });
       h += `</div></details>`;
     });
-    const all = decoders.flatMap(dc => dc.tx.map(tx => Object.assign({ dec: `${WT.DECODERS[dc.proto].label} #${dc.id}` }, tx))).sort((a, b) => a.t - b.t);
+    const dlabel = dc => `${WT.DECODERS[dc.proto].label} #${dc.id}`;
+    const all = decoders.flatMap(dc =>
+      dc.tx.map(tx => Object.assign({ dec: dlabel(dc) }, tx)).concat(
+        (dc.viol || []).map(v => ({ dec: dlabel(dc), t: v.t, t1: v.t, kind: '⚠ ' + v.rule, addr: '', data: '', info: v.msg, error: v.msg, viol: true })))
+    ).sort((a, b) => a.t - b.t);
     const q = txFilter.toLowerCase();
-    const shown = q ? all.filter(tx => JSON.stringify(tx).toLowerCase().includes(q)) : all;
+    const fields = tx => [tx.dec, tx.kind, tx.addr, tx.data, tx.info, tx.error].filter(Boolean).join(' ').toLowerCase();
+    const shown = q ? all.filter(tx => (q === 'error' || q === 'violation' ? (tx.error || tx.viol) : fields(tx).includes(q))) : all;
+    const totalViol = decoders.reduce((a, dc) => a + (dc.viol || []).length, 0);
     if (decoders.length) {
+      if (totalViol) h += `<div class="hint bad">⚠ ${totalViol} protocol violation(s) — shown as red rows below; click one to jump to that time.</div>`;
       h += `<table class="tt"><tr><th>Start</th><th>End</th><th>Decoder</th><th>Kind</th><th>Addr</th><th>Data</th><th>Info</th></tr>`;
       shown.slice(0, 2000).forEach(tx => { h += `<tr data-t="${tx.t}" class="${tx.error ? 'err' : ''}"><td class="mono">${fmtTime(tx.t)}</td><td class="mono">${fmtTime(tx.t1)}</td><td>${esc(tx.dec)}</td><td>${esc(tx.kind)}</td><td class="mono">${esc(tx.addr || '')}</td><td class="mono">${esc(tx.data || '')}</td><td>${esc(tx.error || tx.info || '')}</td></tr>`; });
       h += '</table>' + (shown.length > 2000 ? `<div class="hint">showing 2000 of ${shown.length}</div>` : '');
-    } else h += `<div class="empty">Pick a protocol and press <b>Add decoder</b>. Signals are mapped automatically from their names (e.g. psel/penable/paddr, tvalid/tready, scl/sda); adjust any role with the drop-downs. A decoded row is added to the waveform and every transaction is listed here — click a row to jump.</div>`;
+    } else h += `<div class="empty">Pick a protocol and press <b>Add decoder</b>. Signals are mapped automatically from their names (e.g. psel/penable/paddr, tvalid/tready, scl/sda); adjust any role with the drop-downs. A decoded row is added to the waveform, every transaction is listed here, and any protocol-rule violations (handshake, stability) show as red rows — click a row to jump.</div>`;
     el.innerHTML = h;
     $('decAdd').onclick = () => {
       const proto = $('decProto').value;

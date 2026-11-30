@@ -18,9 +18,10 @@ function parseVcd(text) {
     if (tk === '$timescale') {
       let s = '';
       i++;
-      while (i < toks.length && toks[i] !== '$end') s += toks[i++];
-      const m = /^(\d+)([munpf]?s)$/.exec(s);
-      if (m) { timescale.mult = +m[1]; timescale.unit = m[2]; timescale.exp = UNIT_EXP[m[2]]; }
+      // keep a space between tokens so "1 ns" and "1ns" both parse (and a fractional mult, seen in some tools)
+      while (i < toks.length && toks[i] !== '$end') s += (s ? ' ' : '') + toks[i++];
+      const m = /(\d+(?:\.\d+)?)\s*([munpf]?s)\b/.exec(s);
+      if (m && UNIT_EXP[m[2]] != null) { timescale.mult = +m[1]; timescale.unit = m[2]; timescale.exp = UNIT_EXP[m[2]]; }
     } else if (tk === '$scope') {
       const sc = { name: toks[i + 2] || '?', type: toks[i + 1] || 'module', scopes: [], vars: [] };
       stack[stack.length - 1].scopes.push(sc);

@@ -69,6 +69,63 @@ t('contrast floor', () => {
   assert.strictEqual(WT.ensureContrast('#22c55e', '#1e1e1e', 3), '#22c55e');
 });
 
+console.log('protocol compliance checks + wide buses + transaction diff');
+// helper: build a 1-bit clock and change-list signals on a simple integer timeline
+function clockSig(edgesN, step) { const t = [], v = []; for (let k = 0; k < edgesN * 2; k++) { t.push(k * (step || 5)); v.push(k % 2 ? '1' : '0'); } return { t, v }; }
+function stepSig(pairs) { const t = [], v = []; pairs.forEach(([tm, val]) => { t.push(tm); v.push(val); }); return { t, v }; }
+t('wide bus keeps full precision (BigInt hex)', () => {
+  assert.strictEqual(WT.hexBits('1'.repeat(64)), '0x' + 'f'.repeat(16));
+  assert.strictEqual(WT.hexBits('1000' + '0'.repeat(60)), '0x8000000000000000');
+  assert.strictEqual(WT.hexBits('xxxx'), 'x');
+});
+t('APB check flags PADDR moving during the ACCESS phase', () => {
+  // posedges at t=5,15,25,35...  drive values just before each edge
+  const pclk = clockSig(6, 5);
+  const psel = stepSig([[0, '0'], [3, '1']]);          // selected from the first setup
+  const penable = stepSig([[0, '0'], [13, '1']]);      // setup at edge1 (t5), access from edge2 (t15)
+  const pwrite = stepSig([[0, '1']]);
+  const paddr = stepSig([[0, '00000040'], [23, '00000044']]);  // address changes in the ACCESS phase (bad)
+  const pwdata = stepSig([[0, '00000001']]);
+  const pready = stepSig([[0, '0'], [33, '1']]);       // completes later, so ACCESS spans >1 edge
+  const v = WT.checkProtocol('apb', { pclk, psel, penable, pwrite, paddr, pwdata, pready }, {});
+  assert.ok(v.some(x => x.rule === 'PADDR'), 'expected a PADDR-stable violation: ' + JSON.stringify(v));
+});
+t('valid/ready check flags valid dropped before ready', () => {
+  const clk = clockSig(5, 5);
+  const valid = stepSig([[0, '0'], [3, '1'], [18, '0']]);   // valid high at edge1 (t5), gone by edge3 (t25)
+  const ready = stepSig([[0, '0']]);                         // never ready
+  const data = stepSig([[0, '00000007']]);
+  const v = WT.checkProtocol('handshake', { clk, valid, ready, data }, {});
+  assert.ok(v.some(x => x.rule === 'valid-drop'), 'expected valid-drop: ' + JSON.stringify(v));
+});
+t('I2C check flags SDA moving twice while SCL high', () => {
+  const scl = stepSig([[0, '0'], [10, '1'], [40, '0']]);   // one long high period 10..40
+  const sda = stepSig([[0, '1'], [15, '0'], [25, '1']]);   // two transitions while high -> not stable
+  const v = WT.checkProtocol('i2c', { scl, sda }, {});
+  assert.ok(v.some(x => x.rule === 'SDA-stable'), 'expected SDA-stable: ' + JSON.stringify(v));
+});
+t('Wishbone check flags STB without CYC', () => {
+  const clk = clockSig(3, 5);
+  const stb = stepSig([[0, '1']]), cyc = stepSig([[0, '0']]);
+  const v = WT.checkProtocol('wishbone', { clk, stb, cyc }, {});
+  assert.ok(v.some(x => x.rule === 'STB'));
+});
+t('transaction diff finds the first differing transaction', () => {
+  const a = [{ kind: 'WRITE', addr: '0x40', data: '0x1' }, { kind: 'READ', addr: '0x40', data: '0x1' }];
+  const b = [{ kind: 'WRITE', addr: '0x40', data: '0x2' }, { kind: 'READ', addr: '0x40', data: '0x1' }];
+  const d = WT.diffTransactions(a, b);
+  assert.strictEqual(d.count, 1); assert.strictEqual(d.first, 0);
+  const same = WT.diffTransactions(a, a);
+  assert.strictEqual(same.count, 0); assert.strictEqual(same.first, null);
+});
+t('VCD timescale parses "1 ns", "10ns" and fractional', () => {
+  const { parseVcd } = R('src/vcd.js');
+  const head = ts => `$timescale ${ts} $end\n$scope module t $end\n$var wire 1 ! c $end\n$upscope $end\n$enddefinitions $end\n#0\n0!\n#5\n1!\n`;
+  assert.strictEqual(parseVcd(head('1 ns')).meta.timescale.unit, 'ns');
+  assert.strictEqual(parseVcd(head('10ns')).meta.timescale.mult, 10);
+  assert.strictEqual(parseVcd(head('1 us')).meta.timescale.exp, -6);
+});
+
 console.log('VCD + X-trace');
 const { parseVcd } = R('src/vcd.js');
 const rtlx = R('src/rtlx.js');

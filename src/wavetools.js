@@ -108,7 +108,7 @@ function diffWaves(A, B, opts) {
     if (!da || !db) continue;
     const times = [...new Set(da.t.concat(db.t.map(t => Math.round(t * scale))))].sort((x, y) => x - y);
     let first = null, count = 0, fa = null, fb = null;
-    const norm = s => (s == null ? null : s.replace(/^0+(?=[01])/, ''));
+    const norm = s => { if (s == null) return null; if (/^x+$/i.test(s)) return 'x'; if (/^z+$/i.test(s)) return 'z'; return s.replace(/^0+(?=[01])/, ''); };
     for (const t of times) {
       if (opts.from != null && t < opts.from) continue;
       const x = valueAt(da, t), y = valueAt(db, t / scale);
@@ -447,6 +447,44 @@ function register(context, deps) {
   };
   sub(vscode.window.onDidChangeActiveTextEditor(ed => { askDefault(ed).catch(() => {}); }));
 
+  /* --- decoded-transaction (protocol) diff between two runs */
+  async function diffProtocol(A, B, parseVcd) {
+    const WT = require('../media/decoders');
+    const proto = await vscode.window.showQuickPick(
+      Object.entries(WT.DECODERS).map(([k, d]) => ({ label: d.label, id: k })),
+      { placeHolder: 'Protocol to decode in both runs', ignoreFocusOut: true });
+    if (!proto) return;
+    const decodeRun = text => {
+      const p = parseVcd(text);
+      const vars = listVars(p.meta);
+      const map = WT.guessRoles(proto.id, vars.map(v => v.path));
+      const sig = {};
+      for (const [role, pth] of Object.entries(map)) { const v = vars.find(x => x.path === pth); if (v && p.data[v.id]) sig[role] = p.data[v.id]; }
+      const D = WT.DECODERS[proto.id];
+      return { tx: (() => { try { return D.decode(sig, D.params || {}) || []; } catch (e) { return []; } })(), viol: WT.checkProtocol(proto.id, sig, D.params || {}), roles: Object.keys(sig) };
+    };
+    const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Decoding ${proto.label} in both runs…` }, async () => {
+      const a = decodeRun(await api.loadText(A)), b = decodeRun(await api.loadText(B));
+      return { a, b, d: WT.diffTransactions(a.tx, b.tx) };
+    });
+    const out = (api.diffOut = api.diffOut || vscode.window.createOutputChannel('10xEngineer Wave Diff'));
+    out.clear();
+    out.appendLine(`Protocol: ${proto.label}`);
+    out.appendLine(`A: ${A.fsPath}  (${res.a.tx.length} transaction(s), ${res.a.viol.length} violation(s); roles: ${res.a.roles.join(', ') || 'none mapped'})`);
+    out.appendLine(`B: ${B.fsPath}  (${res.b.tx.length} transaction(s), ${res.b.viol.length} violation(s); roles: ${res.b.roles.join(', ') || 'none mapped'})`);
+    out.appendLine('');
+    if (!res.a.roles.length || !res.b.roles.length) { out.appendLine('Could not map protocol signals by name in one of the runs — open each waveform and map roles in Tools → Transactions.'); out.show(true); return; }
+    const fmt = tx => tx ? `${tx.kind} ${tx.addr || ''} ${tx.data || ''}`.trim() : '(none)';
+    if (!res.d.count && res.a.tx.length === res.b.tx.length) out.appendLine(`✓ transaction streams match (${res.a.tx.length} transaction(s)).`);
+    else {
+      out.appendLine(`✗ ${res.d.count} differing transaction(s); A has ${res.d.lenA}, B has ${res.d.lenB}. First difference at index ${res.d.first}:`);
+      res.d.pairs.filter(p => !p.same).slice(0, 200).forEach(p => out.appendLine(`  #${p.i}:  A = ${fmt(p.a)}   |   B = ${fmt(p.b)}`));
+    }
+    for (const [who, r] of [['A', res.a], ['B', res.b]]) if (r.viol.length) { out.appendLine(`\n${who} protocol violations:`); r.viol.slice(0, 200).forEach(v => out.appendLine(`  @${v.t}  ${v.rule}: ${v.msg}`)); }
+    out.show(true);
+    vscode.window.showInformationMessage(res.d.count || res.a.tx.length !== res.b.tx.length ? `${proto.label}: ${res.d.count} transaction(s) differ (see Wave Diff output).` : `${proto.label}: transaction streams match.`);
+  }
+
   /* --- waveform diff */
   sub(vscode.commands.registerCommand('tenxDebug.wave.diff', async (uriA, uriB) => {
     const pickOne = async label => {
@@ -457,7 +495,13 @@ function register(context, deps) {
     if (!A) return;
     const B = uriB instanceof vscode.Uri && uriB.fsPath !== A.fsPath ? uriB : await pickOne('Waveform to compare (B)');
     if (!B) return;
+    const mode = await vscode.window.showQuickPick([
+      { label: '$(list-flat) Signal values', description: 'per-signal bit-level comparison (default)', v: 'values' },
+      { label: '$(symbol-interface) Decoded transactions (protocol)', description: 'decode a bus in both runs and compare the transaction streams', v: 'tx' }
+    ], { placeHolder: 'Compare waveforms by…', ignoreFocusOut: true });
+    if (!mode) return;
     const { parseVcd } = require('./vcd');
+    if (mode.v === 'tx') { await diffProtocol(A, B, parseVcd); return; }
     const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Comparing waveforms…' }, async () => {
       const pa = parseVcd(await api.loadText(A)), pb = parseVcd(await api.loadText(B));
       return { pa, r: diffWaves(pa, pb) };

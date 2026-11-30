@@ -14,9 +14,20 @@
   }
   const valAt = (d, t) => { const k = idxAt(d, t); return k < 0 ? null : d.v[k]; };
   const isKnown = v => v != null && !/[^01]/.test(v);
-  const num = v => (isKnown(v) ? (v.length <= 52 ? parseInt(v, 2) : Number(BigInt('0b' + v))) : null);
+  // numeric sample as a Number (kept Number, never BigInt, so the expression engine never mixes the two).
+  // Exact bus *display* goes through hexBits()/hb() on the raw bit string instead, so wide buses stay precise.
+  const num = v => (isKnown(v) ? Number(BigInt('0b' + v)) : null);
   const bit = (d, t) => { const v = valAt(d, t); return v == null ? null : v[v.length - 1]; };
-  const hex = (n, w) => (n == null ? 'x' : '0x' + n.toString(16).padStart(Math.max(1, Math.ceil((w || 8) / 4)), '0'));
+  /** exact hex from a numeric value (Number or BigInt); w = bit width for zero-padding */
+  const hex = (n, w) => (n == null ? 'x' : '0x' + (typeof n === 'bigint' ? n : BigInt(Math.trunc(n))).toString(16).padStart(Math.max(1, Math.ceil((w || 8) / 4)), '0'));
+  /** exact hex straight from a raw bit string, so wide buses never lose precision; x/z aware */
+  function hexBits(v, w) {
+    if (v == null) return 'x';
+    if (/^x+$/i.test(v)) return 'x';
+    if (/^z+$/i.test(v)) return 'z';
+    if (/[^01]/.test(v)) return "'b" + v;            // partial x/z: show the bits rather than a wrong number
+    return '0x' + BigInt('0b' + v).toString(16).padStart(Math.max(1, Math.ceil((w || v.length) / 4)), '0');
+  }
   /** times of rising (or falling) edges of a 1-bit signal */
   function edges(d, rising) {
     const out = [];
@@ -26,8 +37,10 @@
   }
   const S = (sig, t) => num(valAt(sig, t));         // sample (value just before / at t)
   const W = s => (s && s.v && s.v.length ? s.v[0].length : 32);                  // bit width of a bus
-  const hx = (s, t) => (s ? hex(num(valAt(s, t - 1e-9)), W(s)) : '');            // value before t, at its own width
+  const hx = (s, t) => (s ? hexBits(valAt(s, t - 1e-9), W(s)) : '');             // value before t, at its own width (exact)
   const before = (sig, t) => S(sig, t - 1e-9);       // value immediately before an edge
+  const rawBefore = (sig, t) => valAt(sig, t - 1e-9); // raw bit string immediately before an edge
+  const hb = (s, t) => (s ? hexBits(rawBefore(s, t), W(s)) : '');   // exact hex of a bus value before an edge
 
   /* --------------------------------------------------------------- SPI frames (shared by SPI-Flash) */
   /** bytes per chip-select frame: [{t0, t1, mo:[bytes], mi:[bytes]}] */
@@ -188,13 +201,13 @@
         const cpol = Number(p.cpol), cpha = Number(p.cpha), n = Number(p.bitsPerWord) || 8;
         const sampleRising = (cpol === 0) !== (cpha === 1);
         const clkEdges = edges(sig.sclk, sampleRising);
-        let mo = 0, mi = 0, cnt = 0, t0 = null;
+        let mo = 0n, mi = 0n, cnt = 0, t0 = null;
         for (const t of clkEdges) {
-          if (sig.cs_n && before(sig.cs_n, t) !== 0) { cnt = 0; mo = 0; mi = 0; continue; }
+          if (sig.cs_n && before(sig.cs_n, t) !== 0) { cnt = 0; mo = 0n; mi = 0n; continue; }
           if (cnt === 0) t0 = t;
-          const a = sig.mosi ? before(sig.mosi, t) : 0, b = sig.miso ? before(sig.miso, t) : 0;
-          if (Number(p.msbFirst)) { mo = (mo << 1) | (a || 0); mi = (mi << 1) | (b || 0); } else { mo |= (a || 0) << cnt; mi |= (b || 0) << cnt; }
-          if (++cnt === n) { out.push({ t: t0, t1: t, kind: 'word', data: hex(mo >>> 0, n), info: 'MISO ' + hex(mi >>> 0, n) }); cnt = 0; mo = 0; mi = 0; }
+          const a = BigInt(sig.mosi ? before(sig.mosi, t) || 0 : 0), b = BigInt(sig.miso ? before(sig.miso, t) || 0 : 0);
+          if (Number(p.msbFirst)) { mo = (mo << 1n) | a; mi = (mi << 1n) | b; } else { mo |= a << BigInt(cnt); mi |= b << BigInt(cnt); }
+          if (++cnt === n) { out.push({ t: t0, t1: t, kind: 'word', data: hex(mo, n), info: 'MISO ' + hex(mi, n) }); cnt = 0; mo = 0n; mi = 0n; }
         }
         return out;
       }
@@ -251,11 +264,11 @@
           const rdy = sig.hready ? before(sig.hready, t) : 1;
           if (rdy !== 1) continue;
           if (pend) { // data phase completes on this edge
-            out.push({ t: pend.t, t1: t, kind: pend.w ? 'WRITE' : 'READ', addr: hex(pend.a, W(sig.haddr)), data: pend.w ? hx(sig.hwdata, t) : hx(sig.hrdata, t), info: sig.hresp && before(sig.hresp, t) === 1 ? 'ERROR' : 'OKAY' });
+            out.push({ t: pend.t, t1: t, kind: pend.w ? 'WRITE' : 'READ', addr: pend.a, data: pend.w ? hx(sig.hwdata, t) : hx(sig.hrdata, t), info: sig.hresp && before(sig.hresp, t) === 1 ? 'ERROR' : 'OKAY' });
             pend = null;
           }
           const tr = before(sig.htrans, t);
-          if (tr === 2 || tr === 3) pend = { t, a: before(sig.haddr, t), w: before(sig.hwrite, t) };
+          if (tr === 2 || tr === 3) pend = { t, a: hb(sig.haddr, t), w: before(sig.hwrite, t) };
         }
         return out;
       }
@@ -266,11 +279,11 @@
         const out = []; const aw = [], w = [], ar = [];
         const hs = (v, r, t) => sig[v] && before(sig[v], t) === 1 && (!sig[r] || before(sig[r], t) === 1);
         for (const t of edges(sig.aclk, true)) {
-          if (hs('awvalid', 'awready', t)) aw.push({ t, a: before(sig.awaddr, t) });
-          if (hs('wvalid', 'wready', t)) w.push({ t, d: before(sig.wdata, t) });
-          if (hs('bvalid', 'bready', t)) { const a = aw.shift() || {}, dd = w.shift() || {}; out.push({ t: a.t || t, t1: t, kind: 'WRITE', addr: hex(a.a, W(sig.awaddr)), data: hex(dd.d, W(sig.wdata)), info: ['OKAY', 'EXOKAY', 'SLVERR', 'DECERR'][sig.bresp ? before(sig.bresp, t) || 0 : 0], error: sig.bresp && before(sig.bresp, t) >= 2 ? 'error response' : '' }); }
-          if (hs('arvalid', 'arready', t)) ar.push({ t, a: before(sig.araddr, t) });
-          if (hs('rvalid', 'rready', t)) { const a = ar.shift() || {}; out.push({ t: a.t || t, t1: t, kind: 'READ', addr: hex(a.a, W(sig.araddr)), data: hx(sig.rdata, t), info: ['OKAY', 'EXOKAY', 'SLVERR', 'DECERR'][sig.rresp ? before(sig.rresp, t) || 0 : 0] }); }
+          if (hs('awvalid', 'awready', t)) aw.push({ t, a: hb(sig.awaddr, t) });
+          if (hs('wvalid', 'wready', t)) w.push({ t, d: hb(sig.wdata, t) });
+          if (hs('bvalid', 'bready', t)) { const a = aw.shift() || {}, dd = w.shift() || {}; out.push({ t: a.t || t, t1: t, kind: 'WRITE', addr: a.a || '', data: dd.d || '', info: ['OKAY', 'EXOKAY', 'SLVERR', 'DECERR'][sig.bresp ? before(sig.bresp, t) || 0 : 0], error: sig.bresp && before(sig.bresp, t) >= 2 ? 'error response' : '' }); }
+          if (hs('arvalid', 'arready', t)) ar.push({ t, a: hb(sig.araddr, t) });
+          if (hs('rvalid', 'rready', t)) { const a = ar.shift() || {}; out.push({ t: a.t || t, t1: t, kind: 'READ', addr: a.a || '', data: hx(sig.rdata, t), info: ['OKAY', 'EXOKAY', 'SLVERR', 'DECERR'][sig.rresp ? before(sig.rresp, t) || 0 : 0] }); }
         }
         return out;
       }
@@ -367,6 +380,139 @@
       }
     }
   };
+
+  /* --------------------------------------------------------------- protocol compliance checks
+   * Each returns [{t, rule, msg}] — spec rules the *waveform* must obey, independent of the DUT's data.
+   * They are intentionally conservative (no false positives on well-behaved buses). */
+  const CHECKS = {
+    apb(sig) {
+      const V = [];
+      if (!sig.pclk || !sig.psel || !sig.penable) return V;
+      let phase = null;   // captured SETUP payload, waiting for ACCESS to complete
+      for (const t of edges(sig.pclk, true)) {
+        const sel = before(sig.psel, t), en = before(sig.penable, t), rdy = sig.pready ? before(sig.pready, t) : 1;
+        if (sel !== 1) { if (en === 1) V.push({ t, rule: 'PENABLE', msg: 'PENABLE is high while PSEL is low' }); phase = null; continue; }
+        if (en === 0) { phase = { addr: hx(sig.paddr, t), wr: before(sig.pwrite, t), wdata: hx(sig.pwdata, t) }; continue; }
+        // ACCESS phase (PSEL=1, PENABLE=1): the request must be stable vs the SETUP cycle
+        if (!phase) { V.push({ t, rule: 'SETUP', msg: 'ACCESS phase (PENABLE=1) with no preceding SETUP cycle (PSEL=1, PENABLE=0)' }); }
+        else {
+          if (sig.paddr && hx(sig.paddr, t) !== phase.addr) V.push({ t, rule: 'PADDR', msg: 'PADDR changed during the ACCESS phase' });
+          if (sig.pwrite && before(sig.pwrite, t) !== phase.wr) V.push({ t, rule: 'PWRITE', msg: 'PWRITE changed during the ACCESS phase' });
+          if (phase.wr === 1 && sig.pwdata && hx(sig.pwdata, t) !== phase.wdata) V.push({ t, rule: 'PWDATA', msg: 'PWDATA changed during a write ACCESS phase' });
+        }
+        if (rdy === 1) phase = null;   // transfer accepted this cycle
+      }
+      return V;
+    },
+    // VALID must stay asserted with stable payload until READY accepts it (AMBA handshake rule)
+    axi4lite(sig) {
+      const V = [];
+      const chan = (v, r, pay, name) => {
+        if (!sig.aclk || !sig[v]) return;
+        let held = null;
+        for (const t of edges(sig.aclk, true)) {
+          const val = before(sig[v], t), rdy = sig[r] ? before(sig[r], t) : 1;
+          if (val === 1 && rdy !== 1) {
+            const p = pay && sig[pay] ? hx(sig[pay], t) : null;
+            if (held && p !== null && p !== held.p) V.push({ t, rule: name + '-stable', msg: `${pay.toUpperCase()} changed while ${v.toUpperCase()} waited for ${r.toUpperCase()}` });
+            held = held || { t, p };
+          } else if (held && val !== 1 && rdy !== 1) {
+            V.push({ t, rule: name + '-drop', msg: `${v.toUpperCase()} deasserted before ${r.toUpperCase()} (handshake rule)` }); held = null;
+          } else held = null;
+        }
+      };
+      chan('awvalid', 'awready', 'awaddr', 'AW');
+      chan('wvalid', 'wready', 'wdata', 'W');
+      chan('arvalid', 'arready', 'araddr', 'AR');
+      chan('bvalid', 'bready', null, 'B');
+      chan('rvalid', 'rready', 'rdata', 'R');
+      return V;
+    },
+    axis(sig) {
+      const V = [];
+      if (!sig.aclk || !sig.tvalid) return V;
+      let held = null;
+      for (const t of edges(sig.aclk, true)) {
+        const v = before(sig.tvalid, t), r = sig.tready ? before(sig.tready, t) : 1;
+        if (v === 1 && r !== 1) {
+          const d = sig.tdata ? hx(sig.tdata, t) : null;
+          if (held && d !== null && d !== held.d) V.push({ t, rule: 'TDATA-stable', msg: 'TDATA changed while TVALID waited for TREADY' });
+          held = held || { t, d };
+        } else if (held && v !== 1 && r !== 1) { V.push({ t, rule: 'TVALID-drop', msg: 'TVALID deasserted before TREADY (handshake rule)' }); held = null; }
+        else held = null;
+      }
+      return V;
+    },
+    handshake(sig) {
+      const V = [];
+      if (!sig.clk || !sig.valid) return V;
+      let held = null;
+      for (const t of edges(sig.clk, true)) {
+        const v = before(sig.valid, t), r = sig.ready ? before(sig.ready, t) : 1;
+        if (v === 1 && r !== 1) {
+          const d = sig.data ? hx(sig.data, t) : null;
+          if (held && d !== null && d !== held.d) V.push({ t, rule: 'data-stable', msg: 'data changed while valid waited for ready' });
+          held = held || { t, d };
+        } else if (held && v !== 1 && r !== 1) { V.push({ t, rule: 'valid-drop', msg: 'valid deasserted before ready (handshake rule)' }); held = null; }
+        else held = null;
+      }
+      return V;
+    },
+    i2c(sig) {
+      const V = [];
+      if (!sig.scl || !sig.sda) return V;
+      // data must be stable while SCL is high; only one SDA transition (a START or STOP) is allowed per high period
+      const rise = edges(sig.scl, true), fall = edges(sig.scl, false);
+      for (const hi of rise) {
+        const end = fall.find(f => f > hi);
+        if (end == null) break;
+        let n = 0;
+        for (let k = 1; k < sig.sda.t.length; k++) { const tt = sig.sda.t[k]; if (tt > hi && tt < end && sig.sda.v[k] !== sig.sda.v[k - 1]) n++; }
+        if (n > 1) V.push({ t: hi, rule: 'SDA-stable', msg: `SDA changed ${n} times while SCL was high (data must be stable; only START/STOP may move)` });
+      }
+      return V;
+    },
+    ahb(sig) {
+      const V = [];
+      if (!sig.hclk || !sig.htrans) return V;
+      let seen = false, addrPhase = null;
+      for (const t of edges(sig.hclk, true)) {
+        const rdy = sig.hready ? before(sig.hready, t) : 1;
+        const tr = before(sig.htrans, t);
+        if (tr === 2) seen = true;                                  // NONSEQ
+        else if ((tr === 1 || tr === 3) && !seen) V.push({ t, rule: 'HTRANS', msg: `HTRANS=${tr === 1 ? 'BUSY' : 'SEQ'} before any NONSEQ transfer` });
+        if (rdy !== 1 && addrPhase && sig.haddr && hx(sig.haddr, t) !== addrPhase) V.push({ t, rule: 'HADDR-stable', msg: 'HADDR changed while HREADY was low (address phase must hold)' });
+        addrPhase = (tr === 2 || tr === 3) ? hx(sig.haddr, t) : null;
+      }
+      return V;
+    },
+    wishbone(sig) {
+      const V = [];
+      if (!sig.clk || !sig.stb || !sig.cyc) return V;
+      for (const t of edges(sig.clk, true)) if (before(sig.stb, t) === 1 && before(sig.cyc, t) !== 1) V.push({ t, rule: 'STB', msg: 'STB asserted while CYC is low (Wishbone requires CYC during STB)' });
+      return V;
+    }
+  };
+  /** run the compliance rules for a protocol; returns [{t, rule, msg}] (empty when none / unsupported) */
+  function checkProtocol(proto, sig, params) {
+    const fn = CHECKS[proto];
+    if (!fn) return [];
+    try { return fn(sig, params || {}) || []; } catch (e) { return []; }
+  }
+
+  /* --------------------------------------------------------------- transaction-level diff (two runs) */
+  /** compare two decoded transaction streams positionally; returns {count, first, pairs} */
+  function diffTransactions(a, b) {
+    a = a || []; b = b || []; const n = Math.max(a.length, b.length);
+    const key = tx => (tx ? `${tx.kind}|${tx.addr || ''}|${tx.data || ''}` : '∅');
+    let count = 0, first = null; const pairs = [];
+    for (let i = 0; i < n; i++) {
+      const same = key(a[i]) === key(b[i]);
+      if (!same) { count++; if (first == null) first = i; }
+      pairs.push({ i, a: a[i] || null, b: b[i] || null, same });
+    }
+    return { count, first, pairs, lenA: a.length, lenB: b.length };
+  }
 
   /** guess role -> signal mapping from names */
   function guessRoles(proto, names) {
@@ -526,5 +672,5 @@
     return '#' + to.map(v => v.toString(16).padStart(2, '0')).join('');
   }
 
-  return { DECODERS, guessRoles, search, compileExpr, activity, xtrace, idxAt, valAt, num, isKnown, toFloat, toUtf8, edges, rvDisasm, spiFrames, ensureContrast, contrast, parseColor };
+  return { DECODERS, CHECKS, checkProtocol, diffTransactions, guessRoles, search, compileExpr, activity, xtrace, idxAt, valAt, num, isKnown, hexBits, toFloat, toUtf8, edges, rvDisasm, spiFrames, ensureContrast, contrast, parseColor };
 });
