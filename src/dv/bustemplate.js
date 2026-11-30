@@ -70,7 +70,8 @@ function busRegs(cfg, ports) {
     if (a >= (1n << BigInt(AW))) break;
     if (!mapped.has(a.toString())) unmapped.push(a);
   }
-  const strobes = !!(r.strb || r.wstrb || r.sel);
+  // byte strobes: APB pstrb, AXI wstrb, Wishbone sel. APB's psel (also stored in r.sel) is NOT a byte strobe.
+  const strobes = !!(r.strb || r.wstrb || (protocol === 'wishbone' && r.sel));
   const N = regs.length;
 
   /* ---------------- SV: model + bus driver tasks (module items) */
