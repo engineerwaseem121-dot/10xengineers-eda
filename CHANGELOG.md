@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.21.2
+- **Expanded README.** The seven-step walkthrough now explains each step in full, with a note on the equivalent `dvflow` CLI/CI commands. Added a step-by-step waveform-viewer walkthrough (adding signals, decoding a protocol, protocol compliance checks, transaction-level diff, X-trace) and a table of the generated UVM environment (interface, sequence item, sequences, sequencer, driver, monitor, scoreboard, coverage, agent/env, tests, top). Documentation only — no behaviour change.
+
 ## 0.21.1
 - **Bus register-block template fixes.** The generator no longer treats APB's `psel` as a byte strobe, so APB DUTs without `pstrb` are driven with full-width writes and no longer report false `prdata` mismatches (byte strobes are now `pstrb` for APB, `wstrb` for AXI4-Lite, `sel` for Wishbone). Also fixed a corrupted `bustemplate.js` (restored the AXI4-Lite port regex and removed a duplicated copy). Verified: `apb_slave_regs`, `axi4lite_slave_regs` and `wishbone_slave_regs` all pass 12/12 on Icarus.
 - **Testbench header shows the interface summary.** Generated SystemVerilog testbenches now carry an `// Interface:` line (e.g. register count, unmapped test addresses, and whether byte strobes were detected), so it is clear why byte-enable checks are or are not present.
