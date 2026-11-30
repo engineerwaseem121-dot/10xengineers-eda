@@ -19,6 +19,7 @@
 | **Evidence, not opinions** | A dashboard with pass rate, code and functional coverage and coverage holes, plus a test plan in YAML and Excel where every requirement is linked to the runs that prove it |
 | **Debug in minutes** | Failure triage, waveforms written only for failing tests, 11 protocol decoders, X-trace back to the RTL line, and FSM states |
 | **Sign-off and quality** | Lint, synthesis, equivalence checking, gate-level simulation, formal proof and mutation testing in one checklist |
+| **DV Hub + status chip** | One sidebar control surface for the daily path, plus a status-bar chip (`DUT · sim · last run`) |
 
 ## Get started in 4 steps
 
@@ -26,10 +27,10 @@
 |---|---|
 | **1. Install Docker** | Docker Desktop (Windows, macOS) or Docker Engine (Linux or WSL). Start it once. Skip this step if your simulators are already installed |
 | **2. Install the extension** | Extensions view (`Ctrl+Shift+X`) → **10xEngineers EDA** → Install |
-| **3. Open your design** | Open the `.sv` file → `Ctrl+Shift+P` → **DV: Select DUT** → **DV: Generate Testbench → All** |
-| **4. Run** | **DV: Run Regression** → **DV: Open Dashboard**. The first run downloads the tools once (~1.2 GB, with progress in the Output panel) |
+| **3. Open your design** | Open the `.sv` file. Use the **DV Hub** (activity bar) or `Ctrl+Alt+U` → **Select DUT**, then **Generate Testbench** |
+| **4. Run** | `Ctrl+Alt+R` **Run Regression** → `Ctrl+Alt+D` **Open Dashboard**. The first run downloads the tools once (~1.2 GB, with progress in the Output panel) |
 
-New to it? **10xEngineers EDA: Create Demo Project** opens a guided tour, and **Help → Welcome → 10xEngineers EDA** walks through each step. You can also start from a ready design with **DV: New Design from Library**.
+New to it? The first-run wizard picks a start path (demo, new RTL, existing repo, or library). **Create Demo Project** opens a guided tour; **Help → Welcome → 10xEngineers EDA** walks through each step.
 
 ![What happens when you press Run](images/docker-first-run.png)
 
@@ -123,13 +124,14 @@ Every step is also a terminal command, for make and CI: `dvflow init`, `regress`
 
 All commands are in the Command Palette (`Ctrl+Shift+P`) under **10xEngineers EDA**.
 
-| Area | Commands |
-|---|---|
-| Start | Create Demo Project, DV: New Design from Library, DV: Select DUT, DV: Write Expected Behaviour, DV: Generate Testbench |
-| Run | DV: Run Test, DV: Run Regression, DV: Rerun Failed Test, DV: Retry Last Run, DV: Check Tools |
-| Review | DV: Open Dashboard, DV: View Test Plan (Excel), Open Waveform, Show Coverage Dashboard |
-| Prove | DV: Sign-off Check, DV: Formal Proof, DV: Gate-Level Simulation, DV: Mutation Test |
-| Tools | Set Up Open-Source Toolchain, Update Simulation Tools, Open Terminal in Container |
+| Area | Commands | Shortcut |
+|---|---|---|
+| Hub | Open DV Hub, Choose Start Path | `Ctrl+Alt+H` |
+| Start | Create Demo Project, New Design from Library, Select DUT, Write Expected Behaviour, Generate Testbench | `Ctrl+Alt+U` / `G` |
+| Run | Run Test, Run Regression, Rerun Failed Test, Retry Last Run, Check Tools | `Ctrl+Alt+R` / `T` |
+| Review | Open Dashboard, View Test Plan (Excel), Open Waveform, Show Coverage Dashboard | `Ctrl+Alt+D` |
+| Prove | Sign-off Check, Formal Proof, Gate-Level Simulation, Mutation Test | (Hub → Show advanced) |
+| Tools | Set Up Open-Source Toolchain, Update Simulation Tools, Open Terminal in Container | |
 
 ## Troubleshooting
 

@@ -632,22 +632,24 @@ VS Code 1.101+ registers it automatically. For other clients, run **10xEngineers
 Simulation needs a valid Questa license. If the license variable was set with quotes, 10xEngineers EDA strips them when it launches `vsim`.
 
 ## 11. Commands
-All commands are under **10xEngineers EDA** in the Command Palette (`Ctrl+Shift+P`).
+All commands are under **10xEngineers EDA** in the Command Palette (`Ctrl+Shift+P`). The **DV Hub** (activity bar) is the preferred daily surface; Explorer context menus are grouped as Start / Run / Review / Prove.
 
-| Area | Commands |
-|---|---|
-| Start here | Create Demo Project, Open Demo Tour, Set Up Open-Source Toolchain, Open-Source Toolchain: Status / Open Terminal in Container |
-| DV flow | DV: Select DUT, Generate Testbench (SV / UVM / cocotb / All), Generate Test Plan, Check Tools, Run Test, Run Regression, Open Dashboard, Rerun Failed Test, Export Test Plan to Excel |
-| Sign-off | DV: Sign-off Check, Synthesize DUT, Gate-Level Simulation, Formal Proof |
-| Quality | DV: Mutation Test |
-| Waves / FSM | Open Waveform, Show FSM Diagram, Copy FSM as Mermaid, Rescan FSMs |
-| Coverage | Open Coverage Report, Show Coverage Dashboard, Toggle Coverage Highlighting, Load Testplan, Extract Testplan from Spec |
-| Regression / Questa | Run Regression, Run Questa Simulation, Configure Questa Path |
-| UVM | Generate UVM Environment, Show Architecture Diagram, Validate Testbench, Update Source List, Generate Sequence Item, Generate Basic Sequence, Show Class Graph |
-| Source | Show Drivers, Show Loads, Show Assertions & Coverage Using Signal, Add to / Validate Source List, Lint Current File |
-| AI | Copy MCP Server Config |
+| Area | Commands | Shortcut |
+|---|---|---|
+| Hub | Open DV Hub, Choose Start Path | `Ctrl+Alt+H` |
+| Start here | Create Demo Project, Open Demo Tour, New Design from Library, Set Up Open-Source Toolchain | |
+| DV flow | Select DUT, Generate Testbench, Write Expected Behaviour, Check Tools, Run Test, Run Regression, Open Dashboard, Rerun Failed Test, Export Test Plan to Excel | `Ctrl+Alt+U` / `G` / `R` / `D` / `T` |
+| Sign-off | Sign-off Check, Synthesize DUT, Gate-Level Simulation, Formal Proof (Hub → Show advanced) | |
+| Quality | Mutation Test | |
+| Waves / FSM | Open Waveform, Show FSM Diagram, Copy FSM as Mermaid, Rescan FSMs | |
+| Coverage | Open Coverage Report, Show Coverage Dashboard, Toggle Coverage Highlighting, Load Testplan, Extract Testplan from Spec | |
+| Regression / Questa | Run Regression, Run Questa Simulation, Configure Questa Path | |
+| UVM | Generate UVM Environment, Show Architecture Diagram, Validate Testbench, Update Source List, Generate Sequence Item, Generate Basic Sequence, Show Class Graph | |
+| Source | Show Drivers, Show Loads, Show Assertions & Coverage Using Signal, Add to / Validate Source List, Lint Current File | |
+| AI | Copy MCP Server Config | |
 
 Key settings:
+- `tenxDebug.ui.showAdvanced` / `tenxDebug.ui.statusBar` / `tenxDebug.ui.skipOnboarding`
 - `tenxDebug.questa.path`
 - `tenxDebug.coverage.goal`
 - `tenxDebug.lint.tool` (`auto` / `slang` / `verilator` / `iverilog`)

@@ -1,6 +1,6 @@
 # End-to-end test: every command in a real VS Code
 
-`runner.js` runs every command the extension contributes (74) inside a real, isolated VS Code. `hook.js` answers each pick list, input box and message automatically:
+`runner.js` runs every command the extension contributes (currently 78) inside a real, isolated VS Code. `hook.js` answers each pick list, input box and message automatically:
 
 - Pick lists get the first item, or the item a rule in `PICK_RULES` prefers (Icarus, `smoke`, adder…).
 - Input boxes get their default value.

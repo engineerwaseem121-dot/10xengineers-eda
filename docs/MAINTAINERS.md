@@ -34,8 +34,9 @@ docker push ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0
 3. Run the end-to-end test of every command in a real VS Code. See [test/e2e/README.md](../test/e2e/README.md).
 4. Bump `version` in `package.json` and add the changes to `CHANGELOG.md`.
 5. Build the package: `npx @vscode/vsce package --no-dependencies -o dist/10xengineer-eda-<version>.vsix`.
-6. Upload the `.vsix` at https://marketplace.visualstudio.com/manage. For Cursor and VSCodium, also upload it to Open VSX.
+6. Upload the `.vsix` at https://marketplace.visualstudio.com/manage. For Cursor and VSCodium, also upload it to Open VSX under the **same** publisher id when possible so installs do not diverge (Marketplace today: `WaseemAbbas`; keep command/setting ids as `tenxDebug.*` for compatibility).
 7. Commit, then push to `main`.
+8. After publishing, ask Cursor users on the old `10xengineers.10xengineer-eda` 0.6.x sideload to switch to the Marketplace / Open VSX build so they are not stuck on a stale fork.
 
 ## Adding a design to the library
 

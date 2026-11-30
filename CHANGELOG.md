@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.0
+- **DV Hub** in the activity-bar sidebar: Select DUT, Generate, Run Regression, Dashboard, Check Tools, and a live project-health checklist. Advanced prove actions stay behind *Show advanced*.
+- **Status-bar chip** shows `DUT · simulator · last pass/total` and opens the Hub on click (`tenxDebug.ui.statusBar`).
+- **First-run start-path wizard** (student / new RTL / existing repo / library). Skip with `tenxDebug.ui.skipOnboarding`.
+- **Command menus regrouped** into Start / Run / Review / Prove submenus in the Explorer and editor context menus, instead of a flat dump of actions.
+- **Keybindings:** `Ctrl+Alt+H` Hub, `Ctrl+Alt+R` Run Regression, `Ctrl+Alt+D` Dashboard, `Ctrl+Alt+U` Select DUT, `Ctrl+Alt+G` Generate Testbench, `Ctrl+Alt+T` Check Tools (⌘ on macOS).
+- **Marketplace polish:** shorter display name and description; Coverage empty-state leads with open-source tools; palette titles drop redundant `DV:` prefixes; counterexample command uses the shared category.
+- **Settings grouped** (Interface / DV flow / Toolchain / Lint / Waveforms / Coverage) with `order` markers.
+- Example GitHub Actions recipe: [examples/ci/dvflow.yml](examples/ci/dvflow.yml).
+
 ## 0.18.1
 - **A new README:** shorter and clearer (840 → 153 lines). It covers highlights, a 4-step start, a visual walkthrough, the features with screenshots, the library, the supported tools, the commands and troubleshooting.
 - The full feature reference moved to [docs/REFERENCE.md](docs/REFERENCE.md). Release steps moved to [docs/MAINTAINERS.md](docs/MAINTAINERS.md).

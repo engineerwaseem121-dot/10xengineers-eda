@@ -632,6 +632,10 @@ function activate(context) {
   require('./src/dv/ext').register(context);
   // open-source toolchain in a container (Docker / Docker-in-WSL / Podman): Icarus, Verilator, UVM, GHDL, Yosys, sby, cocotb
   require('./src/toolchain').register(context);
+  // DV Hub sidebar + first-run start-path wizard
+  require('./src/dv/hub').register(context);
+  // Always-visible DUT · simulator · last-run chip
+  if (cfg().get('ui.statusBar', true)) require('./src/statusbar').register(context);
 
   // MCP server for AI agents (VS Code ≥ 1.101 registers it automatically; other clients use the copied config)
   const mcpScript = vscode.Uri.joinPath(context.extensionUri, 'src', 'mcp-server.js').fsPath;

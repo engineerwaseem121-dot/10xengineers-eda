@@ -1,0 +1,38 @@
+# Copy into your design repo as .github/workflows/dvflow.yml
+# Requires Docker on the runner. Uses the same open-source image as the extension.
+name: dvflow
+
+on:
+  push:
+    paths: ['**.sv', '**.v', 'dvflow.json', 'tb/**', 'uvm/**', 'cocotb/**', 'testplan/**']
+  pull_request:
+    paths: ['**.sv', '**.v', 'dvflow.json', 'tb/**', 'uvm/**', 'cocotb/**', 'testplan/**']
+
+jobs:
+  regress:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .   # change if the DV project is in a subfolder
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull tools image
+        run: docker pull ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0
+      - name: Regress (Icarus)
+        env:
+          DVFLOW_TOOLCHAIN: container
+          DVFLOW_IMAGE: ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0
+        run: |
+          if [ -f Makefile ]; then
+            make regress SIM=icarus
+          else
+            echo "No Makefile — open the project once in VS Code (Generate Testbench) or run: npx --yes nothing"
+            exit 1
+          fi
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dvflow-runs
+          path: runs/
+          if-no-files-found: warn
