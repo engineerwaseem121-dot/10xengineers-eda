@@ -393,6 +393,31 @@ t('test plan path: testplan/ for new projects, the old root file until it is mig
   assert.ok(L.retireOldPlan(d)); assert.ok(!fs.existsSync(path.join(d, 'testplan.yaml')));
   assert.strictEqual(L.planYaml(d), path.join(d, 'testplan', 'testplan.yaml'));
 });
+t('TB folder names: new dirs for write, legacy still discovered', () => {
+  const L = R('src/dv/layout.js'), os = require('os'), fs = require('fs');
+  assert.deepStrictEqual(L.DIRS, { simpleSv: 'simple_sv_tb', uvm: 'uvm_tb', cocotb: 'cocotb_simple_tb', pyuvm: 'pyuvm_tb' });
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lay2-'));
+  assert.strictEqual(L.simpleSvDir(d), 'simple_sv_tb');
+  assert.strictEqual(L.uvmDir(d), 'uvm_tb');
+  assert.strictEqual(L.cocotbDir(d), 'cocotb_simple_tb');
+  fs.mkdirSync(path.join(d, 'tb')); fs.mkdirSync(path.join(d, 'uvm')); fs.mkdirSync(path.join(d, 'cocotb'));
+  assert.strictEqual(L.simpleSvDir(d), 'tb');
+  assert.strictEqual(L.uvmDir(d), 'uvm');
+  assert.strictEqual(L.cocotbDir(d), 'cocotb');
+  assert.ok(L.hasSimpleSv(d) && !L.hasUvm(d)); // uvm without files.f
+  fs.writeFileSync(path.join(d, 'uvm', 'files.f'), '');
+  assert.ok(L.hasUvm(d));
+});
+t('pyuvmgen wraps cocotb tests as @pyuvm.test() classes', () => {
+  const { toPyuvm } = R('src/dv/pyuvmgen.js');
+  const src = 'import cocotb\nfrom cocotb.triggers import RisingEdge\n\n@cocotb.test()\nasync def smoke(dut):\n    await RisingEdge(dut.clk)\n\n@cocotb.test()\nasync def random(dut):\n    pass\n';
+  const out = toPyuvm(src, 'dut');
+  assert.ok(/import pyuvm/.test(out) && /from pyuvm import \*/.test(out));
+  assert.ok(/async def _body_smoke\(dut\):/.test(out));
+  assert.ok(/@pyuvm\.test\(\)\s*\nclass smoke\(uvm_test\):/.test(out));
+  assert.ok(/@pyuvm\.test\(\)\s*\nclass random\(uvm_test\):/.test(out));
+  assert.ok(/await _body_smoke\(cocotb\.top\)/.test(out));
+});
 
 const E = R('src/dv/expr.js');
 console.log('Identification and expression templates');
@@ -406,7 +431,7 @@ t('identifies common blocks from ports and names', () => {
     [mk('jk_ff', [['clk', 'input'], ['j', 'input'], ['k', 'input'], ['q', 'output']]), 'custom'],
     [mk('johnson_counter4', [['clk', 'input'], ['rst_n', 'input'], ['q', 'output', 4]]), 'custom'],
     [mk('fifo_sync', [['clk', 'input'], ['rst_n', 'input'], ['wr_en', 'input'], ['rd_en', 'input'], ['din', 'input', 8], ['dout', 'output', 8], ['full', 'output'], ['empty', 'output']]), 'fifo'],
-    [mk('regs', [['pclk', 'input'], ['presetn', 'input'], ['psel', 'input'], ['penable', 'input'], ['pwrite', 'input'], ['paddr', 'input', 8], ['pwdata', 'input', 32], ['prdata', 'output', 32], ['pready', 'output']]), 'custom']
+    [mk('regs', [['pclk', 'input'], ['presetn', 'input'], ['psel', 'input'], ['penable', 'input'], ['pwrite', 'input'], ['paddr', 'input', 8], ['pwdata', 'input', 32], ['prdata', 'output', 32], ['pready', 'output']]), 'bus_regs']
   ];
   for (const [m, want] of cases) assert.strictEqual(IDF.identify(m, '').template, want, m.name);
   const apb = IDF.identify(cases[6][0], '');

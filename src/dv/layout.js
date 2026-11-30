@@ -7,21 +7,22 @@
  *     Makefile, dvflow.sh, dvflow.cmd
  *     design/                RTL ("DV: Select DUT" offers to move a loose RTL file here)
  *     testplan/              testplan.yaml (edited by you) + testplan.xlsx (results, rewritten by every run)
- *     tb/                    simple self-checking SV testbench
- *     uvm/
+ *     simple_sv_tb/          self-checking SystemVerilog testbench  (legacy: tb/)
+ *     uvm_tb/                UVM environment                       (legacy: uvm/)
  *       <top>_pkg.sv         package: includes everything below
- *       files.f              source list (RTL + testbench), compiled from uvm/
+ *       files.f              source list (RTL + testbench), compiled from uvm_tb/
  *       tb/                  tb_top.sv, <top>_if.sv, <top>_assertions.sv
  *       agent/               cfg, seq_item, sequencer, driver, monitor, agent
  *       sequences/           <top>_sequences.sv
  *       env/                 env, scoreboard, coverage
  *       tests/               <top>_tests.sv
  *       scripts/             run.do, Makefile, run.sh, run.bat (Questa)
- *     cocotb/                Python testbench
+ *     cocotb_simple_tb/      cocotb (Python) testbench              (legacy: cocotb/)
+ *     pyuvm_tb/              pyuvm (Python UVM) testbench
  *     runs/                  one folder per run
  *
- * Projects made by older versions (testplan.yaml in the project root, a flat uvm/ folder) keep working:
- * every lookup falls back to the old place, and regenerating moves the files to the new one.
+ * Projects made by older versions (tb/, uvm/, cocotb/, flat uvm/) keep working:
+ * every lookup falls back to the old place, and regenerating writes the new names.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,7 +30,51 @@ const path = require('path');
 const PLAN_DIR = 'testplan';
 const UVM_SUBDIRS = ['tb', 'agent', 'sequences', 'env', 'tests', 'scripts'];
 
-/** generated UVM file -> sub-folder of uvm/ ('' = uvm/ itself) */
+/** Canonical (new) folder names written by Generate Testbench. */
+const DIRS = {
+  simpleSv: 'simple_sv_tb',
+  uvm: 'uvm_tb',
+  cocotb: 'cocotb_simple_tb',
+  pyuvm: 'pyuvm_tb'
+};
+
+/** Pre-0.20 folder names still accepted for discovery and runs. */
+const LEGACY = {
+  simpleSv: 'tb',
+  uvm: 'uvm',
+  cocotb: 'cocotb'
+};
+
+/** Prefer the new folder when it exists; else the legacy one; else the new name for writing. */
+function resolveDir(root, kind) {
+  const neu = DIRS[kind], old = LEGACY[kind];
+  if (neu && fs.existsSync(path.join(root, neu))) return neu;
+  if (old && fs.existsSync(path.join(root, old))) return old;
+  return neu;
+}
+
+function simpleSvDir(root) { return resolveDir(root, 'simpleSv'); }
+function uvmDir(root) { return resolveDir(root, 'uvm'); }
+function cocotbDir(root) { return resolveDir(root, 'cocotb'); }
+function pyuvmDir(root) { return DIRS.pyuvm; }
+
+function hasSimpleSv(root) {
+  return fs.existsSync(path.join(root, DIRS.simpleSv)) || fs.existsSync(path.join(root, LEGACY.simpleSv));
+}
+function hasUvm(root) {
+  return fs.existsSync(path.join(root, DIRS.uvm, 'files.f')) || fs.existsSync(path.join(root, LEGACY.uvm, 'files.f'));
+}
+function hasCocotb(root) {
+  return fs.existsSync(path.join(root, DIRS.cocotb, 'Makefile')) || fs.existsSync(path.join(root, LEGACY.cocotb, 'Makefile'));
+}
+function hasPyuvm(root) {
+  return fs.existsSync(path.join(root, DIRS.pyuvm, 'Makefile'));
+}
+function hasAnyTb(root) {
+  return hasSimpleSv(root) || hasUvm(root) || hasCocotb(root) || hasPyuvm(root);
+}
+
+/** generated UVM file -> sub-folder of uvm_tb/ ('' = uvm_tb/ itself) */
 function uvmSub(file, top) {
   const b = path.basename(file);
   if (b === 'tb_top.sv' || b === top + '_if.sv' || b === top + '_assertions.sv') return 'tb';
@@ -61,18 +106,19 @@ function retireOldPlan(root) {
 }
 
 /* ---------------- UVM */
-/** uvm/<sub>/<file> in the new layout, else uvm/<file> (old flat layout) */
+/** uvm_tb/<sub>/<file> (or legacy uvm/), new layout preferred */
 function uvmPath(root, top, file) {
-  const nw = path.join(root, 'uvm', uvmSub(file, top), file), old = path.join(root, 'uvm', file);
-  return fs.existsSync(nw) || !fs.existsSync(old) ? nw : old;
+  const base = uvmDir(root);
+  const nw = path.join(root, base, uvmSub(file, top), file);
+  const oldFlat = path.join(root, base, file);
+  return fs.existsSync(nw) || !fs.existsSync(oldFlat) ? nw : oldFlat;
 }
-function hasUvm(root) { return fs.existsSync(path.join(root, 'uvm', 'files.f')); }
 /**
  * After generating the new layout: flat files left by an older version would shadow the new ones (the package
- * includes them by name), so they move to uvm/_old_flat_layout/ (kept, in case you had edited them).
+ * includes them by name), so they move to <uvmDir>/_old_flat_layout/ (kept, in case you had edited them).
  */
 function retireFlatUvm(root, top) {
-  const dir = path.join(root, 'uvm');
+  const dir = path.join(root, uvmDir(root));
   if (!fs.existsSync(path.join(dir, 'tb', 'tb_top.sv'))) return [];
   const moved = [];
   for (const f of fs.readdirSync(dir)) {
@@ -86,4 +132,9 @@ function retireFlatUvm(root, top) {
   return moved;
 }
 
-module.exports = { PLAN_DIR, UVM_SUBDIRS, uvmSub, planYaml, planXlsx, planYamlRel, retireOldPlan, uvmPath, hasUvm, retireFlatUvm };
+module.exports = {
+  PLAN_DIR, UVM_SUBDIRS, DIRS, LEGACY,
+  resolveDir, simpleSvDir, uvmDir, cocotbDir, pyuvmDir,
+  hasSimpleSv, hasUvm, hasCocotb, hasPyuvm, hasAnyTb,
+  uvmSub, planYaml, planXlsx, planYamlRel, retireOldPlan, uvmPath, retireFlatUvm
+};

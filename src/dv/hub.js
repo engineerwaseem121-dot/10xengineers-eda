@@ -29,7 +29,7 @@ function health(root, cfg) {
   push(!!cfg, 'dvflow.json', 'Select DUT');
   if (cfg) {
     push(!!(cfg.dut && cfg.dut.top), `DUT: ${cfg.dut && cfg.dut.top || '—'}`, 'Select DUT');
-    const hasTb = fs.existsSync(path.join(root, 'tb')) || fs.existsSync(path.join(root, 'uvm')) || fs.existsSync(path.join(root, 'cocotb'));
+    const hasTb = require('./layout').hasAnyTb(root);
     push(hasTb, 'Testbench generated', 'Generate Testbench');
     const tpl = cfg.template || 'custom';
     const needsBeh = tpl === 'custom' && !(cfg.behavior && (cfg.behavior.checks || cfg.behavior.expr || cfg.behavior.outputs));
@@ -149,7 +149,7 @@ class HubViewProvider {
     }
     let cfg = null;
     try { cfg = runner.loadConfig(root); } catch (e) { cfg = null; }
-    const hasTb = !!(cfg && (fs.existsSync(path.join(root, 'tb')) || fs.existsSync(path.join(root, 'uvm')) || fs.existsSync(path.join(root, 'cocotb'))));
+    const hasTb = !!(cfg && require('./layout').hasAnyTb(root));
     const last = latestResults(root);
     const hasPass = !!(last && last.total && last.fail === 0);
     return {

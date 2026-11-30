@@ -4,9 +4,9 @@ name: dvflow
 
 on:
   push:
-    paths: ['**.sv', '**.v', 'dvflow.json', 'tb/**', 'uvm/**', 'cocotb/**', 'testplan/**']
+    paths: ['**.sv', '**.v', 'dvflow.json', 'simple_sv_tb/**', 'uvm_tb/**', 'cocotb_simple_tb/**', 'pyuvm_tb/**', 'tb/**', 'uvm/**', 'cocotb/**', 'testplan/**']
   pull_request:
-    paths: ['**.sv', '**.v', 'dvflow.json', 'tb/**', 'uvm/**', 'cocotb/**', 'testplan/**']
+    paths: ['**.sv', '**.v', 'dvflow.json', 'simple_sv_tb/**', 'uvm_tb/**', 'cocotb_simple_tb/**', 'pyuvm_tb/**', 'tb/**', 'uvm/**', 'cocotb/**', 'testplan/**']
 
 jobs:
   regress:

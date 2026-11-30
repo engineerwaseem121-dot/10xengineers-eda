@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.0
+- **Testbench folders renamed** for clarity (legacy `tb/`, `uvm/`, `cocotb/` still discovered and run):
+  - Simple SV → `simple_sv_tb/`
+  - UVM → `uvm_tb/`
+  - cocotb → `cocotb_simple_tb/`
+  - **pyuvm** → `pyuvm_tb/` (new: Generate Testbench → pyuvm, Run Test → pyuvm, `dvflow pyuvm`)
+- **Generate Testbench** mode list includes pyuvm; **All** writes SV + UVM + cocotb + pyuvm.
+- **Run Regression** now asks first: full regression or single test; then asks for waveforms. Default remains **waves only on failure** (failing seed re-run writes `waves.vcd`).
+
 ## 0.19.0
 - **DV Hub** in the activity-bar sidebar: Select DUT, Generate, Run Regression, Dashboard, Check Tools, and a live project-health checklist. Advanced prove actions stay behind *Show advanced*.
 - **Status-bar chip** shows `DUT · simulator · last pass/total` and opens the Hub on click (`tenxDebug.ui.statusBar`).

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Run the generated cocotb testbench (cocotb/Makefile) on Icarus or Verilator.
+ * Run the generated cocotb testbench (cocotb_simple_tb/Makefile, or legacy cocotb/) on Icarus or Verilator.
  * Uses a local cocotb install when there is one, otherwise the container toolchain (Python + cocotb + simulators).
  * Every test x seed runs as its own `make` with its own log; results go to runs/<id>-cocotb-<sim>/ and the dashboard.
  */
@@ -9,6 +9,7 @@ const path = require('path');
 const cp = require('child_process');
 const runner = require('./runner');
 const sim = require('./sim');
+const L = require('./layout');
 
 const SIMS = ['icarus', 'verilator'];
 
@@ -25,9 +26,9 @@ function where(root) {
   return { mode: null, reason: 'cocotb is not installed locally and the container toolchain is not set up ("10xEngineers EDA: Set Up Open-Source Toolchain")' };
 }
 
-/** names of the cocotb tests in cocotb/test_<top>.py */
+/** names of the cocotb tests in cocotb_simple_tb/test_<top>.py (or legacy cocotb/) */
 function listTests(root, cfg) {
-  const f = path.join(root, 'cocotb', `test_${cfg.dut.top}.py`);
+  const f = path.join(root, L.cocotbDir(root), `test_${cfg.dut.top}.py`);
   if (!fs.existsSync(f)) return [];
   const out = [];
   const re = /@cocotb\.test\([^)]*\)\s*\n\s*async def (\w+)\s*\(/g;
@@ -36,7 +37,7 @@ function listTests(root, cfg) {
   return out;
 }
 
-/** results.xml path for cocotb: relative to cocotb/ (its Makefile passes the value unquoted, so a project path with spaces breaks) */
+/** results.xml path for cocotb: relative to the TB folder (Makefile pastes unquoted; spaces in project path break) */
 function resultsPath(dir, rd) {
   const abs = path.join(rd, 'results.xml');
   const rel = path.relative(dir, abs).split(path.sep).join('/');
@@ -48,8 +49,9 @@ async function run(root, cfg, o) {
   const log = o.log || (() => {});
   const simId = o.sim || 'icarus';
   if (!SIMS.includes(simId)) throw Object.assign(new Error(`cocotb runs on ${SIMS.join(' or ')} here (got '${simId}')`), { exitCode: 3 });
-  const dir = path.join(root, 'cocotb');
-  if (!fs.existsSync(path.join(dir, 'Makefile'))) throw Object.assign(new Error('cocotb/Makefile not found: generate the cocotb testbench first (DV: Generate Testbench → cocotb).'), { exitCode: 3 });
+  const dirName = L.cocotbDir(root);
+  const dir = path.join(root, dirName);
+  if (!fs.existsSync(path.join(dir, 'Makefile'))) throw Object.assign(new Error(`${dirName}/Makefile not found: generate the cocotb testbench first (DV: Generate Testbench → cocotb).`), { exitCode: 3 });
   if (!localCocotb()) {
     // first run without local tools: download the Docker image (once, with progress) before choosing the simulator
     try { await require('./container').prepare({ need: true, log, token: o.token }); }
@@ -80,7 +82,7 @@ async function run(root, cfg, o) {
     const c = w.mode === 'container'
       ? { stage: 'simulate', cmd: 'ctr:make', args: ['-C', dir, `SIM=${simId}`], cwd: dir, ctrEnv: envv }
       : { stage: 'simulate', cmd: 'make', args: ['-C', dir, `SIM=${simId}`], cwd: dir };
-    const shown = `make -C cocotb SIM=${simId} COCOTB_TEST_FILTER='.${t}$' COCOTB_RANDOM_SEED=${seed}`;
+    const shown = `make -C ${dirName} SIM=${simId} COCOTB_TEST_FILTER='.${t}$' COCOTB_RANDOM_SEED=${seed}`;
     if (!commands.length) commands.push(shown);
     const r = await runner.runProc(c, lf, (o.timeoutS || 600) * 1000, o.token, w.mode === 'local' ? Object.assign({}, process.env, envv) : null, simId);
     const text = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8') : '';

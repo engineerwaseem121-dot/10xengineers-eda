@@ -40,24 +40,31 @@ function plannedFiles(root, cfg, opts) {
   const dut = vhdl ? null : tb.resolveDut(cfg, root, {}, read);
   const model = vhdl ? null : tb.buildModel(cfg, dut.ports, dut.paramValues);
   const mode = vhdl ? 'vhdl' : (opts.mode || cfg.mode || 'lightweight');
-  // modes: lightweight | uvm | both (lightweight + uvm) | cocotb | all (lightweight + uvm + cocotb)
-  if (mode === 'cocotb' || mode === 'all') {
+  // modes: lightweight | uvm | both | cocotb | pyuvm | all (SV + UVM + cocotb + pyuvm)
+  const L = require('./layout');
+  const svOnly = !!(model && model.svOnly);
+  if ((mode === 'cocotb' || mode === 'all') && !svOnly) {
     for (const [f, c] of Object.entries(require('./cocotbgen').generate(root, cfg).files)) add(f, c, { cocotb: true });
   }
-  if (mode !== 'uvm' && mode !== 'vhdl' && mode !== 'cocotb') {
-    const tbRel = `tb/tb_${cfg.dut.top}.sv`;
-    add(tbRel, tb.genTb(cfg, model, dut, {}));
-    if (cfg.options.assertions) add(`tb/sva_${cfg.dut.top}.sv`, tb.genSva(cfg, model, dut));
-    add('tb/files.f', tb.fileList(cfg, root, tbRel));
+  if ((mode === 'pyuvm' || mode === 'all') && !svOnly) {
+    for (const [f, c] of Object.entries(require('./pyuvmgen').generate(root, cfg).files)) add(f, c, { pyuvm: true });
   }
-  if (mode === 'uvm' || mode === 'both' || mode === 'all') {
+  if (mode !== 'uvm' && mode !== 'vhdl' && mode !== 'cocotb' && mode !== 'pyuvm') {
+    const dir = L.DIRS.simpleSv;
+    const tbRel = `${dir}/tb_${cfg.dut.top}.sv`;
+    add(tbRel, tb.genTb(cfg, model, dut, {}));
+    if (cfg.options.assertions) add(`${dir}/sva_${cfg.dut.top}.sv`, tb.genSva(cfg, model, dut));
+    add(`${dir}/files.f`, tb.fileList(cfg, root, tbRel));
+  }
+  if ((mode === 'uvm' || mode === 'both' || mode === 'all') && !svOnly) {
     const uvmgen = require('../uvmgen');
+    const uvmRoot = L.DIRS.uvm;
     const C = tb.uvmCustom(cfg, model);
     const r = uvmgen.generate({ name: cfg.dut.top, dut: Object.assign({}, dut.mod, { ports: dut.ports, params: Object.entries(cfg.dut.params).map(([k, v]) => ({ name: k, value: String(v) })) }), active: true,
       features: { coverage: cfg.options.functional_coverage, scoreboard: true, assertions: cfg.options.assertions, questa: true },
-      rtlFiles: cfg.dut.files.map(f => rel(path.join(root, 'uvm'), path.join(root, f))),
+      rtlFiles: cfg.dut.files.map(f => rel(path.join(root, uvmRoot), path.join(root, f))),
       custom: { seqs: C.seqs, tests: C.tests, predict: C.predict, modelDecls: C.modelDecls, closure: C.closure } });
-    for (const [f, c] of Object.entries(r.files)) add('uvm/' + f, c, { uvm: true });
+    for (const [f, c] of Object.entries(r.files)) add(uvmRoot + '/' + f, c, { uvm: true });
   }
   add('Makefile', tb.makefile(cfg));
   const w = tb.wrappers(opts.runtime);
@@ -68,11 +75,26 @@ function plannedFiles(root, cfg, opts) {
   if (model) add('testplan/testplan.yaml', plan.mergePlan(fs.existsSync(tpPath) ? read(tpPath) : null, cfg, model));
   // vendored engine so make / CI work without the extension
   if (opts.engineSrc) {
-    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
+    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
     for (const f of list) {
       const src = path.join(opts.engineSrc, f);
       if (fs.existsSync(src)) add('.dvflow/' + (f.startsWith('dv/') ? 'engine/' + f.slice(3) : f), read(src), { engine: true });
     }
+  }
+  // keep the project's test list in step with the template's scenarios (e.g. after the expected behaviour is written):
+  // a test without scenarios would run no checks, and a new scenario's test would never run
+  if (model && model.scenarios && model.scenarios.length) {
+    const want = [...new Set(model.scenarios.map(s => s.test).filter(Boolean))];
+    const cfgFile = path.join(root, 'dvflow.json');
+    try {
+      const raw = JSON.parse(read(cfgFile));
+      const have = raw.tests || [];
+      if (want.length && (want.length !== have.length || want.some(t => !have.includes(t)))) {
+        raw.tests = want;
+        raw.suites = Object.assign({}, raw.suites || {}, { full: want, smoke: want.includes('smoke') ? ['smoke'] : [want[0]] });
+        add('dvflow.json', JSON.stringify(raw, null, 2) + '\n');
+      }
+    } catch (e) { /* no dvflow.json yet (init writes it) */ }
   }
   files.root = root; files.top = cfg.dut.top;
   return { files, model, dut };
@@ -89,11 +111,11 @@ function writeFiles(files) {
   // project root and DUT name: from the list itself, so a filtered copy of it (the extension's pick list) works too
   const any = files.find(f => f.abs && f.path);
   const root = files.root || (any ? any.abs.slice(0, any.abs.length - any.path.length).replace(/[\\/]+$/, '') : null);
-  const pkg = files.find(f => /^uvm\/[^/]+_pkg\.sv$/.test(f.path));
-  const top = files.top || (pkg ? pkg.path.slice(4, -7) : null);
+  const pkg = files.find(f => /^(uvm_tb|uvm)\/[^/]+_pkg\.sv$/.test(f.path));
+  const top = files.top || (pkg ? path.basename(pkg.path).replace(/_pkg\.sv$/, '') : null);
   if (root) {
     if (L.retireOldPlan(root)) files.movedPlan = true;                                         // old layout: plan now in testplan/
-    if (top && files.some(f => f.changed && /^uvm\//.test(f.path))) files.retiredUvm = L.retireFlatUvm(root, top);
+    if (top && files.some(f => f.changed && /^(uvm_tb|uvm)\//.test(f.path))) files.retiredUvm = L.retireFlatUvm(root, top);
   }
   // the Excel test plan is created together with testplan.yaml (and refreshed whenever the plan is regenerated)
   const tp = files.find(f => f.changed && f.path === 'testplan/testplan.yaml');

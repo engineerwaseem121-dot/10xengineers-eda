@@ -189,7 +189,7 @@ function register(context) {
     // RTL loose in the project folder: offer the standard layout (design/ next to tb/, uvm/, testplan/)
     const loose = cfg.dut.files.filter(f => !/[\\/]/.test(f));
     const acts = (tp.k === 'custom' && !behavior.sequential ? ['Write Expected Behaviour'] : ['Generate Testbench']).concat(loose.length ? ['Move RTL to design/'] : []);
-    vscode.window.showInformationMessage(`Proposed DUT configuration for ${mod.name} (${detected}). Review clock edge, reset polarity/cycles, latency, enable and "behavior" (the expected results), then run "DV: Generate Testbench".${loose.length ? ' Tip: keep the RTL in design/ (next to tb/, uvm/ and testplan/).' : ''}`, ...acts).then(async x => {
+    vscode.window.showInformationMessage(`Proposed DUT configuration for ${mod.name} (${detected}). Review clock edge, reset polarity/cycles, latency, enable and "behavior" (the expected results), then run "DV: Generate Testbench".${loose.length ? ' Tip: keep the RTL in design/ (next to simple_sv_tb/, uvm_tb/ and testplan/).' : ''}`, ...acts).then(async x => {
       if (x === 'Move RTL to design/') { await moveRtlToDesign(root, target, loose); if (tp.k === 'custom') vscode.commands.executeCommand('tenxDebug.dv.writeBehaviour'); else generate(); }
       else if (x === 'Write Expected Behaviour') vscode.commands.executeCommand('tenxDebug.dv.writeBehaviour');
       else if (x) generate();
@@ -219,12 +219,13 @@ function register(context) {
     let mode = cfg.mode || 'lightweight';
     if (!onlyPlan) {
       const m = await vscode.window.showQuickPick([
-        { label: 'Lightweight self-checking SV', description: 'directed + boundary + seeded random, runs on Icarus / Questa / VCS', v: 'lightweight' },
-        { label: 'UVM', description: 'agent, scoreboard with the same reference model, scenario sequences (Questa / VCS)', v: 'uvm' },
-        { label: 'Both', description: 'lightweight TB and UVM side by side, same scenario IDs', v: 'both' },
-        { label: 'cocotb (Python)', description: 'Python reference model + cocotb tests, same scenario IDs (Icarus / Verilator; runs in the Docker toolchain)', v: 'cocotb' },
-        { label: 'All: SV + UVM + cocotb', description: 'every testbench, same scenarios and requirements', v: 'all' }
-      ], { placeHolder: 'Testbench mode' });
+        { label: 'Simple SV testbench', description: 'writes simple_sv_tb/ — directed + boundary + seeded random (Icarus / Questa / VCS / Verilator)', v: 'lightweight' },
+        { label: 'UVM', description: 'writes uvm_tb/ — agent, scoreboard, scenario sequences (Questa / VCS / Verilator)', v: 'uvm' },
+        { label: 'Both (SV + UVM)', description: 'simple_sv_tb/ and uvm_tb/, same scenario IDs', v: 'both' },
+        { label: 'cocotb (Python)', description: 'writes cocotb_simple_tb/ — same scenarios (Icarus / Verilator; Docker toolchain)', v: 'cocotb' },
+        { label: 'pyuvm (Python UVM)', description: 'writes pyuvm_tb/ — pyuvm @pyuvm.test() classes, same scenarios', v: 'pyuvm' },
+        { label: 'All: SV + UVM + cocotb + pyuvm', description: 'every testbench folder, same scenarios and requirements', v: 'all' }
+      ], { placeHolder: 'Testbench mode — each mode writes its own folder' });
       if (!m) return;
       mode = m.v;
     }
@@ -250,7 +251,7 @@ function register(context) {
     if (files.xlsx) out.appendLine(`[generate] Excel test plan: ${files.xlsx}`);
     if (files.xlsxError) out.appendLine(`[generate] testplan.xlsx not written: ${files.xlsxError}`);
     if (files.movedPlan) out.appendLine('[layout] the test plan is now in testplan/ (testplan.yaml + testplan.xlsx)');
-    if (files.retiredUvm && files.retiredUvm.length) out.appendLine(`[layout] UVM files are now in uvm/tb, agent, sequences, env, tests, scripts; the old flat copies (${files.retiredUvm.length}) are in uvm/_old_flat_layout/`);
+    if (files.retiredUvm && files.retiredUvm.length) out.appendLine(`[layout] UVM files are now in uvm_tb/tb, agent, sequences, env, tests, scripts; the old flat copies (${files.retiredUvm.length}) are in uvm_tb/_old_flat_layout/`);
     vscode.window.showInformationMessage(`${onlyPlan ? 'Test plan' : 'Testbench'} generated (${files.length} file(s))${files.xlsx ? ' + ' + path.basename(files.xlsx) : ''}.`, 'Open test plan', ...(files.xlsx ? ['View Excel plan', 'Open in Excel'] : []), 'Run Regression').then(x => {
       if (x === 'View Excel plan') vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(files.xlsx), 'tenxDebug.xlsxViewer');
       if (x === 'Open test plan') vscode.window.showTextDocument(vscode.Uri.file(require('./layout').planYaml(root)));
@@ -387,7 +388,38 @@ function register(context) {
     const bad = res.runs.find(r => r.status !== 'PASS');
     (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`cocotb ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
       if (a === 'Open Dashboard') openDashboard(root, res.runId);
-      if (a === 'Open Test File') vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'cocotb', `test_${cfg.dut.top}.py`)));
+      if (a === 'Open Test File') vscode.window.showTextDocument(vscode.Uri.file(path.join(root, require('./layout').cocotbDir(root), `test_${cfg.dut.top}.py`)));
+    });
+    return res;
+  }
+
+  async function runPyuvmTest(root, cfg) {
+    const pr = require('./pyuvmrun');
+    const w = pr.where(root);
+    if (!w.mode) { const a = await vscode.window.showWarningMessage('pyuvm needs Python + cocotb + pyuvm: ' + w.reason, 'Set Up Toolchain'); if (a) vscode.commands.executeCommand('tenxDebug.toolchain.setup'); return; }
+    const s = await vscode.window.showQuickPick([
+      { label: '$(check) Icarus Verilog', description: w.mode === 'container' ? 'Docker toolchain' : 'local pyuvm', v: 'icarus' },
+      { label: '$(check) Verilator', description: (w.mode === 'container' ? 'Docker toolchain' : 'local pyuvm') + ' · first build is slower', v: 'verilator' }
+    ], { placeHolder: 'Run the pyuvm testbench with which simulator?' });
+    if (!s) return;
+    const all = pr.listTests(root, cfg);
+    if (!all.length) { vscode.window.showWarningMessage('No @pyuvm.test() classes found — regenerate with DV: Generate Testbench → pyuvm.'); return; }
+    const picked = await vscode.window.showQuickPick(all.map(t => ({ label: t, picked: true })), { placeHolder: 'pyuvm tests to run', canPickMany: true, ignoreFocusOut: true });
+    if (!picked || !picked.length) return;
+    const sd = await askSeeds('pyuvm (COCOTB_RANDOM_SEED)', cfg.seeds[0] || 1); if (!sd) return;
+    if (!trusted()) return;
+    out.show(true);
+    out.appendLine(`\n> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} pyuvm --sim ${s.v} --tests ${picked.map(p => p.label).join(',')} ${seedArg(sd)}`);
+    let res;
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `pyuvm on ${s.v}`, cancellable: true }, async (prog, token) => {
+      try { res = await pr.run(root, cfg, { sim: s.v, tests: picked.map(p => p.label), seeds: sd.seeds, token, log: l => { out.appendLine(l); if (/^\[(PASS|FAIL|ERROR|TIMEOUT)/.test(l)) prog.report({ message: l.replace(/\s+\(.*$/, '') }); } }); }
+      catch (e) { out.appendLine('pyuvm: ' + e.message); fail('pyuvm run failed', e); }
+    });
+    if (!res) return;
+    const bad = res.runs.find(r => r.status !== 'PASS');
+    (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`pyuvm ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
+      if (a === 'Open Dashboard') openDashboard(root, res.runId);
+      if (a === 'Open Test File') vscode.window.showTextDocument(vscode.Uri.file(path.join(root, require('./layout').DIRS.pyuvm, `test_${cfg.dut.top}.py`)));
     });
     return res;
   }
@@ -428,25 +460,35 @@ function register(context) {
     });
   }
 
+  /** Shared waves prompt: default is waves only on failure. */
+  async function askWaves(placeHolder) {
+    return vscode.window.showQuickPick([
+      { label: '$(debug-breakpoint) Only if a test fails (recommended)', description: 'default — fast passes; failing run is re-run with the same seed and waves.vcd', v: 'fail' },
+      { label: '$(pulse) Always', description: 'waves.vcd for every run', v: 1 },
+      { label: '$(circle-slash) Never', description: 'no waveforms', v: 0 }
+    ], { placeHolder: placeHolder || 'Waveforms (waves.vcd)?', ignoreFocusOut: true });
+  }
+
   async function runTest() {
     const root = await pickProject(); if (!root) return;
     const cfg = runner.loadConfig(root);
-    const hasUvm = require('./layout').hasUvm(root);
-    const hasCocotb = fs.existsSync(path.join(root, 'cocotb', 'Makefile'));
-    const kinds = [{ label: '$(beaker) Simple testbench (lightweight SV)', description: 'Icarus · Questa · VCS · Verilator', v: 'lightweight' }]
-      .concat(hasUvm ? [{ label: '$(layers) UVM testbench', description: 'Questa · VCS · Verilator', v: 'uvm' }] : [])
-      .concat(hasCocotb ? [{ label: '$(symbol-method) cocotb testbench (Python)', description: 'Icarus · Verilator — Docker toolchain or local cocotb', v: 'cocotb' }] : []);
+    const Lay = require('./layout');
+    const kinds = [{ label: '$(beaker) Simple SV testbench', description: `${Lay.simpleSvDir(root)}/ · Icarus · Questa · VCS · Verilator`, v: 'lightweight' }]
+      .concat(Lay.hasUvm(root) ? [{ label: '$(layers) UVM testbench', description: `${Lay.uvmDir(root)}/ · Questa · VCS · Verilator`, v: 'uvm' }] : [])
+      .concat(Lay.hasCocotb(root) ? [{ label: '$(symbol-method) cocotb testbench', description: `${Lay.cocotbDir(root)}/ · Icarus · Verilator`, v: 'cocotb' }] : [])
+      .concat(Lay.hasPyuvm(root) ? [{ label: '$(symbol-class) pyuvm testbench', description: `${Lay.DIRS.pyuvm}/ · Icarus · Verilator`, v: 'pyuvm' }] : []);
     const kind = kinds.length > 1 ? await vscode.window.showQuickPick(kinds, { placeHolder: 'Which testbench do you want to run?', ignoreFocusOut: true }) : kinds[0];
     if (!kind) return;
     if (kind.v === 'uvm') return runUvmTest(root, cfg);
     if (kind.v === 'cocotb') return runCocotbTest(root, cfg);
+    if (kind.v === 'pyuvm') return runPyuvmTest(root, cfg);
     const simId = await pickSimulator('lightweight', cfg.simulator); if (!simId) return;
     const test = await vscode.window.showQuickPick(cfg.tests, { placeHolder: 'Test' }); if (!test) return;
     const sd = await askSeeds(`'${test}'`, cfg.seeds[0] || 1); if (!sd) return;
     const seeds = sd.seeds;
     const conf = cfg.configs.length > 1 ? await vscode.window.showQuickPick(cfg.configs.map(c => ({ label: c.name, description: JSON.stringify(c.params) })), { placeHolder: 'DUT configuration' }) : { label: cfg.configs[0].name };
     if (!conf) return;
-    const w = await vscode.window.showQuickPick([{ label: 'Only if the test fails', description: 'recommended: fast passing runs; a failing run is repeated with the same seed and waves.vcd', v: 'fail' }, { label: 'Always', description: 'waves.vcd for every run', v: 1 }, { label: 'Never', v: 0 }], { placeHolder: 'Waveform (waves.vcd)' }); if (!w) return;
+    const w = await askWaves('Waveforms for this single test?'); if (!w) return;
     const covOn = await pickCoverage(simId, false); if (covOn == null) return;
     out.appendLine(`> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} run --sim ${simId} --test ${test} ${seedArg(sd)} --config ${conf.label} --waves ${w.v} --cov ${covOn}`);
     return execute(root, { sim: simId, tests: [test], seeds, configs: [conf.label], waves: w.v, cov: covOn, suite: 'single' }, `DV: ${test} on ${simId} × ${seeds.length} run(s)`);
@@ -455,6 +497,14 @@ function register(context) {
   async function runRegression() {
     const root = await pickProject(); if (!root) return;
     const cfg = runner.loadConfig(root);
+    // Full suite vs a single test first
+    const scope = await vscode.window.showQuickPick([
+      { label: '$(run-all) Full regression', description: 'a suite × seeds × configs', v: 'full' },
+      { label: '$(play) Single test', description: 'one test (same prompts as Run Test)', v: 'single' }
+    ], { placeHolder: 'Run a full regression or a single test?', ignoreFocusOut: true });
+    if (!scope) return;
+    if (scope.v === 'single') return runTest();
+
     const suite = await vscode.window.showQuickPick(Object.entries(cfg.suites).map(([k, v]) => ({ label: k, description: v.join(', ') })), { placeHolder: 'Suite' }); if (!suite) return;
     const sdr = await askSeeds(`the '${suite.label}' regression`, cfg.seeds.join(',')); if (!sdr) return;
     const confs = cfg.configs.length > 1 ? await vscode.window.showQuickPick(cfg.configs.map(c => ({ label: c.name, description: JSON.stringify(c.params), picked: true })), { canPickMany: true, placeHolder: 'Parameter sweep: configurations to run' }) : [{ label: cfg.configs[0].name }];
@@ -463,10 +513,11 @@ function register(context) {
     const simPick = await vscode.window.showQuickPick(caps.map(c => ({ label: c.label, description: c.available ? c.version : 'unavailable — ' + c.reason, id: c.id, available: c.available })), { placeHolder: 'Simulator' });
     if (!simPick) return;
     if (!simPick.available) { vscode.window.showErrorMessage(`${simPick.label} is unavailable on this machine.`); return; }
+    const w = await askWaves('Waveforms for this regression? (default: on failure)'); if (!w) return;
     const sd = sdr.seeds;
     const covOn = await pickCoverage(simPick.id, false); if (covOn == null) return;
-    out.appendLine(`> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} regress --sim ${simPick.id} --suite ${suite.label} ${seedArg(sdr).replace(/^--seed /, '--seeds ')} --configs ${confs.map(c => c.label).join(',')} --cov ${covOn}`);
-    return execute(root, { sim: simPick.id, suite: suite.label, seeds: sd, configs: confs.map(c => c.label), cov: covOn }, `DV regression: ${suite.label}`);
+    out.appendLine(`> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} regress --sim ${simPick.id} --suite ${suite.label} ${seedArg(sdr).replace(/^--seed /, '--seeds ')} --configs ${confs.map(c => c.label).join(',')} --waves ${w.v} --cov ${covOn}`);
+    return execute(root, { sim: simPick.id, suite: suite.label, seeds: sd, configs: confs.map(c => c.label), waves: w.v, cov: covOn }, `DV regression: ${suite.label}`);
   }
 
   /* ---------------------------------------------------------------- dashboard */
@@ -599,7 +650,7 @@ const b = document.createElement('button'); b.textContent = 'Open in browser'; b
       case 'tools': await vscode.commands.executeCommand('tenxDebug.toolchain.status'); return true;
       case 'files': {
         await vscode.window.showTextDocument(vscode.Uri.file(require('./layout').planYaml(root)), { viewColumn: vscode.ViewColumn.Beside, preview: false });
-        vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(path.join(root, 'uvm')));
+        vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(path.join(root, require('./layout').uvmDir(root))));
         return true;
       }
       case 'regress': return regress('icarus', {}, 'Demo: regression on Icarus');
@@ -874,7 +925,7 @@ const b = document.createElement('button'); b.textContent = 'Open in browser'; b
       const inWs = (vscode.workspace.workspaceFolders || []).some(f => r.root.toLowerCase().startsWith(f.uri.fsPath.toLowerCase()));
       const acts = r.runnable ? ['Run Regression'] : ['Write Expected Behaviour'];
       if (!inWs) acts.push('Open Folder');
-      const a = await vscode.window.showInformationMessage(`${pick.d.name}: RTL, SPEC.md and testbenches are ready (template ${r.template}).${!r.runnable ? ' This design needs its expected behaviour written (its self-check testbench is in tb/selfcheck/).' : r.template === 'custom' ? ' Its expected behaviour was written from SPEC.md.' : ''}`, ...acts);
+      const a = await vscode.window.showInformationMessage(`${pick.d.name}: RTL, SPEC.md and testbenches are ready (template ${r.template}).${!r.runnable ? ' This design needs its expected behaviour written (its self-check testbench is in simple_sv_tb/selfcheck/).' : r.template === 'custom' ? ' Its expected behaviour was written from SPEC.md.' : ''}`, ...acts);
       if (a === 'Run Regression') vscode.commands.executeCommand('tenxDebug.dv.runRegression');
       else if (a === 'Write Expected Behaviour') vscode.commands.executeCommand('tenxDebug.dv.writeBehaviour');
       else if (a === 'Open Folder') vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(r.root), { forceNewWindow: false });

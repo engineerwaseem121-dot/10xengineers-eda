@@ -36,7 +36,11 @@ function createProject(extRoot, d, target, o) {
   fs.copyFileSync(path.join(d.dir, d.name + '.sv'), path.join(root, 'design', d.name + '.sv'));
   if (fs.existsSync(path.join(d.dir, 'SPEC.md'))) fs.copyFileSync(path.join(d.dir, 'SPEC.md'), path.join(root, 'SPEC.md'));
   const chk = path.join(d.dir, d.name + '_check.sv');
-  if (fs.existsSync(chk)) { fs.mkdirSync(path.join(root, 'tb', 'selfcheck'), { recursive: true }); fs.copyFileSync(chk, path.join(root, 'tb', 'selfcheck', path.basename(chk))); }
+  if (fs.existsSync(chk)) {
+    const tbDir = require('./layout').DIRS.simpleSv;
+    fs.mkdirSync(path.join(root, tbDir, 'selfcheck'), { recursive: true });
+    fs.copyFileSync(chk, path.join(root, tbDir, 'selfcheck', path.basename(chk)));
+  }
   const { TEMPLATES } = require('./templates');
   // expected behaviour written from SPEC.md (meta.json → behavior.checks) makes a combinational "custom" design runnable at once
   const written = d.meta.behavior && d.meta.behavior.checks && Object.keys(d.meta.behavior.checks).length;

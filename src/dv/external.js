@@ -4,7 +4,7 @@
  * (Overview, Runs + log + waveform, Coverage, Traceability, Failures, History/Compare) and results.json / junit.xml.
  *
  * publish(root, cfg, o)
- *   o.kind      'uvm' | 'cocotb'
+ *   o.kind      'uvm' | 'cocotb' | 'pyuvm'
  *   o.runId     folder name under runs/
  *   o.det       sim.detect() result of the simulator used
  *   o.runs      [{ test, seed, dir (relative to the run folder), status, time, parsed, firstError, command, waves }]
@@ -49,11 +49,11 @@ function publish(root, cfg, o) {
   const meta = {
     runId: o.runId, kind: o.kind, started: o.started || new Date().toISOString(), finished: new Date().toISOString(), root, dut: cfg.dut.top, template: cfg.template, language: 'sv',
     simulator: det.adapter ? det.adapter.id : o.simId, simRequested: o.simId, simLabel: det.adapter ? det.adapter.label : o.simId, simVersion: det.version || '', simAvailable: true, simReason: '', simSource: det.source || '',
-    rev: 'unavailable', suite: o.kind === 'uvm' ? 'UVM' : 'cocotb', tests: [...new Set(o.runs.map(r => r.test))], seeds: [...new Set(o.runs.map(r => r.seed))], configs: ['default'],
+    rev: 'unavailable', suite: o.kind === 'uvm' ? 'UVM' : (o.kind === 'pyuvm' ? 'pyuvm' : 'cocotb'), tests: [...new Set(o.runs.map(r => r.test))], seeds: [...new Set(o.runs.map(r => r.seed))], configs: ['default'],
     waves: o.runs.some(r => r.waves), coverage: { code: !!(o.codeCov && (!o.covModes || o.covModes.code)), functional: !o.covModes || o.covModes.functional, mode: o.covModes ? (o.covModes.code && o.covModes.functional ? 'both' : o.covModes.code ? 'code' : o.covModes.functional ? 'functional' : 'none') : 'functional', assertions: false },
-    capabilities: Object.assign({}, caps, o.kind === 'cocotb' ? { simulator_covergroups: 'unsupported' } : {}), unsupported: [], scenarioFilter: null, host: require('os').hostname(),
+    capabilities: Object.assign({}, caps, (o.kind === 'cocotb' || o.kind === 'pyuvm') ? { simulator_covergroups: 'unsupported' } : {}), unsupported: [], scenarioFilter: null, host: require('os').hostname(),
     request: { sim: o.simId, suite: o.kind, tests: [...new Set(o.runs.map(r => r.test))] }, codeCov: o.codeCov || null,
-    testbench: o.kind === 'uvm' ? 'UVM testbench (uvm/)' : 'cocotb testbench (cocotb/)'
+    testbench: o.kind === 'uvm' ? 'UVM testbench (uvm_tb/)' : o.kind === 'pyuvm' ? 'pyuvm testbench (pyuvm_tb/)' : 'cocotb testbench (cocotb_simple_tb/)'
   };
   const build = Object.assign({ config: 'default', params: {}, failed: false, blocked: false, errors: [], commands: [], log: null }, o.build || {});
   const result = runner.assemble(root, cfg, meta, runs, { default: Object.assign({ dir: runDir }, build) }, model);
@@ -61,7 +61,7 @@ function publish(root, cfg, o) {
   // these testbenches have no per-bin sampling in the log: say why instead of reporting 0%
   if (!runs.some(r => r.parsed && Object.keys(r.parsed.bins || {}).length)) {
     const f = result.coverage.types.find(t => /^Functional/.test(t.type));
-    if (f && f.state !== 'reported' && f.state !== 'disabled') { f.state = 'unavailable'; f.note = o.kind === 'uvm' ? 'the UVM testbench samples covergroups (Questa / VCS); testbench bins come from the simple testbench' : 'the cocotb testbench checks behaviour; bins come from the simple testbench'; }
+    if (f && f.state !== 'reported' && f.state !== 'disabled') { f.state = 'unavailable'; f.note = o.kind === 'uvm' ? 'the UVM testbench samples covergroups (Questa / VCS); testbench bins come from the simple testbench' : o.kind === 'pyuvm' ? 'the pyuvm testbench checks behaviour; bins come from the simple testbench' : 'the cocotb testbench checks behaviour; bins come from the simple testbench'; }
   }
   const text = sim.redact(JSON.stringify(result, null, 2), meta.simulator);
   fs.mkdirSync(runDir, { recursive: true });

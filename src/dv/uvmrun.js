@@ -1,6 +1,6 @@
 'use strict';
 /*
- * UVM testbench runner: compiles and runs the generated uvm/ environment on a chosen simulator.
+ * UVM testbench runner: compiles and runs the generated uvm_tb/ (or legacy uvm/) environment on a chosen simulator.
  *   questa     validated compile (vlog/vsim, built-in UVM)
  *   vcs        -ntb_opts uvm (built-in UVM)                       — unvalidated
  *   verilator  experimental: needs Verilator >= 5 and UVM sources (UVM_HOME or ~/.dvflow/simulators.json verilator.uvm_home)
@@ -97,8 +97,9 @@ async function run(root, cfg, o) {
   const log = o.log || (() => {});
   const t0 = Date.now();
   const simId = o.sim || 'questa';
-  const uvmDir = path.join(root, 'uvm');
-  if (!fs.existsSync(path.join(uvmDir, 'files.f'))) throw Object.assign(new Error('uvm/files.f not found — generate the testbench in "UVM" or "Both" mode first.'), { exitCode: 3 });
+  const L = require('./layout');
+  const uvmDir = path.join(root, L.uvmDir(root));
+  if (!fs.existsSync(path.join(uvmDir, 'files.f'))) throw Object.assign(new Error(`${L.uvmDir(root)}/files.f not found — generate the testbench in "UVM" or "Both" mode first.`), { exitCode: 3 });
   if (!UVM_SIMS.includes(simId)) throw Object.assign(new Error(`'${simId}' cannot run UVM. Use one of: ${UVM_SIMS.join(', ')}`), { exitCode: 3 });
   const ov = (o.override || {})[simId] || {};
   // first run without local tools: download the Docker image (once, with progress) before choosing the simulator

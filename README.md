@@ -104,9 +104,10 @@ my_block/
 ├── dvflow.json          DUT, clock/reset, expected behaviour
 ├── design/              your RTL
 ├── testplan/            testplan.yaml + testplan.xlsx
-├── tb/                  self-checking SV testbench
-├── uvm/                 tb/ agent/ sequences/ env/ tests/ scripts/
-├── cocotb/              Python testbench
+├── simple_sv_tb/        self-checking SV testbench
+├── uvm_tb/              tb/ agent/ sequences/ env/ tests/ scripts/
+├── cocotb_simple_tb/    cocotb (Python) testbench
+├── pyuvm_tb/            pyuvm (Python UVM) testbench
 └── runs/<run-id>/       logs, waves, results.json, junit.xml, dashboard
 ```
 
