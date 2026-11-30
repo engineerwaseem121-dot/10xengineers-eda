@@ -111,6 +111,12 @@ APB, AHB-Lite, AXI4-Lite, AXI-Stream, Wishbone, SPI, SPI-Flash, I²C, UART, RISC
 ### Formal, sign-off and testbench quality
 **DV: Sign-off Check** runs lint, Yosys synthesis (latches, logic depth), equivalence checking, gate-level simulation of your testbench on the netlist, and a SymbiYosys proof that the DUT matches the spec for every input. **DV: Mutation Test** plants bugs and reports how many your tests catch.
 
+![Sign-off report: lint and synthesis](images/demo/10-signoff.png)
+
+The mutation report scores how many planted bugs the tests catch, and explains survivors — a surviving `posedge → negedge`, for example, is a clock-polarity flip that is usually indistinguishable to a testbench, not a real coverage hole.
+
+![Mutation report with the mutation score and survivor explanation](images/demo/11-mutation.png)
+
 ### The generated UVM environment
 **DV: Generate Testbench → UVM** writes a complete, runnable environment in `uvm_tb/`, not a skeleton. Each piece is a real UVM class wired into the usual hierarchy:
 

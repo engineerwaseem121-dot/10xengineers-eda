@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.21.3
+- **Refreshed screenshots from a real run.** The dashboard, sign-off and mutation images were regenerated from an actual 0.21.x regression of the counter design (SV 12/12 and 100% functional coverage, lint/synthesis sign-off, mutation score). The sign-off and mutation reports are now shown in the README's *Formal, sign-off and testbench quality* section. Documentation/assets only — no behaviour change.
+
 ## 0.21.2
 - **Expanded README.** The seven-step walkthrough now explains each step in full, with a note on the equivalent `dvflow` CLI/CI commands. Added a step-by-step waveform-viewer walkthrough (adding signals, decoding a protocol, protocol compliance checks, transaction-level diff, X-trace) and a table of the generated UVM environment (interface, sequence item, sequences, sequencer, driver, monitor, scoreboard, coverage, agent/env, tests, top). Documentation only — no behaviour change.
 
