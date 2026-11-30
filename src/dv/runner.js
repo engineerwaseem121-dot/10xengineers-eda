@@ -604,7 +604,9 @@ function functionalRow(meta, exec, countable, bins, fpct) {
     const b = c.covergroups.bins;
     return Object.assign(base, { type: 'Functional (covergroup bins)', state: 'reported', pct: b && b.total ? Math.round(b.hit * 10000 / b.total) / 100 : c.covergroups.pct, hit: b ? b.hit : null, total: b ? b.total : null, note: `from the UCDB: ${c.covergroups.groups.length || 'all'} covergroup type(s), merged over ${c.runs} run(s)` });
   }
-  return Object.assign(base, { state: exec.length ? 'reported' : 'unavailable', pct: fpct, hit: countable.filter(x => x.state === 'hit').length, total: countable.length, note: `${bins.filter(x => x.state === 'waived').length} waived (excluded)` });
+  const attributed = (meta.kind === 'cocotb' || meta.kind === 'pyuvm') && exec.length;
+  const note = `${bins.filter(x => x.state === 'waived').length} waived (excluded)` + (attributed ? ' · bins attributed from the scenarios the testbench executed' : '');
+  return Object.assign(base, { state: exec.length ? 'reported' : 'unavailable', pct: fpct, hit: countable.filter(x => x.state === 'hit').length, total: countable.length, note });
 }
 function covergroupRow(meta, caps) {
   const base = { type: 'Simulator covergroups', pct: null };

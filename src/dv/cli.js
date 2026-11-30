@@ -11,7 +11,7 @@
  *   dvflow rerun    --run <id|latest> --test t --seed s [--config c] [--waves 1]
  *   dvflow report   [--run <id|latest>]       dvflow capabilities       dvflow clean
  *   dvflow uvm      --sim questa|vcs|verilator [--test smoke] [--seed 1] [--count n]   run the generated UVM testbench
- *   dvflow generate --mode cocotb|pyuvm|all   ·   dvflow cocotb|pyuvm [--sim icarus|verilator] [--tests a,b] [--seed 1]
+ *   dvflow generate --mode cocotb|pyuvm|all   ·   dvflow cocotb|pyuvm [--sim icarus|verilator] [--tests a,b] [--seed 1] [--cov both|code|functional] (code coverage needs Verilator)
  *   seeds (run / regress / uvm / cocotb / pyuvm): --seeds 7 | 1,5,9 | 0:100 | 0:100:10 | "random 50" | "1,2,10:20,random 5"
  *   dvflow init     --file <rtl.sv> [--top m] [--mode all]   one step from an RTL file to dvflow.json + every testbench
  *   Folders: simple_sv_tb/ · uvm_tb/ · cocotb_simple_tb/ · pyuvm_tb/  (legacy tb/, uvm/, cocotb/ still run)
@@ -176,13 +176,13 @@ async function main() {
     case 'cocotb': {
       // dvflow cocotb [--sim icarus|verilator] [--tests a,b] [--seed 1] [--count n]   run the generated cocotb testbench
       const cfg = runner.loadConfig(root);
-      const r = await require('./cocotbrun').run(root, cfg, { sim: a.sim, tests: csv(a.tests) || (a.test ? [a.test] : null), seeds: seedsOf(a, [1]), iterations: a.iterations, log, token });
+      const r = await require('./cocotbrun').run(root, cfg, { sim: a.sim, tests: csv(a.tests) || (a.test ? [a.test] : null), seeds: seedsOf(a, [1]), iterations: a.iterations, cov: a.cov, log, token, override });
       return r.exitCode;
     }
     case 'pyuvm': {
       // dvflow pyuvm [--sim icarus|verilator] [--tests a,b] [--seed 1] [--count n]   run the generated pyuvm testbench
       const cfg = runner.loadConfig(root);
-      const r = await require('./pyuvmrun').run(root, cfg, { sim: a.sim, tests: csv(a.tests) || (a.test ? [a.test] : null), seeds: seedsOf(a, [1]), iterations: a.iterations, log, token });
+      const r = await require('./pyuvmrun').run(root, cfg, { sim: a.sim, tests: csv(a.tests) || (a.test ? [a.test] : null), seeds: seedsOf(a, [1]), iterations: a.iterations, cov: a.cov, log, token, override });
       return r.exitCode;
     }
     case 'mutate': {

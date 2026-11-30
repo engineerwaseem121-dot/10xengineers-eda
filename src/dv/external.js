@@ -55,6 +55,21 @@ function publish(root, cfg, o) {
     request: { sim: o.simId, suite: o.kind, tests: [...new Set(o.runs.map(r => r.test))] }, codeCov: o.codeCov || null,
     testbench: o.kind === 'uvm' ? 'UVM testbench (uvm_tb/)' : o.kind === 'pyuvm' ? 'pyuvm testbench (pyuvm_tb/)' : 'cocotb testbench (cocotb_simple_tb/)'
   };
+  // cocotb/pyuvm do not sample covergroup bins in the log, but they do print which scenarios ran. Attribute the
+  // functional bins to the scenarios each run actually executed (the same idea UVM uses for scenarios), so these
+  // flows report their own functional coverage instead of borrowing the simple testbench's.
+  if ((o.kind === 'cocotb' || o.kind === 'pyuvm') && model && (!o.covModes || o.covModes.functional)) {
+    for (const r of runs) {
+      if (!r.parsed) continue;
+      const sc = r.parsed.scenarios || {};
+      r.parsed.bins = r.parsed.bins || {};
+      for (const b of model.bins) {
+        if (b.unreachable) continue;
+        const s = sc[b.scenario];
+        if (s && s.ran) r.parsed.bins[b.id] = Math.max(r.parsed.bins[b.id] || 0, s.checks || 1);
+      }
+    }
+  }
   const build = Object.assign({ config: 'default', params: {}, failed: false, blocked: false, errors: [], commands: [], log: null }, o.build || {});
   const result = runner.assemble(root, cfg, meta, runs, { default: Object.assign({ dir: runDir }, build) }, model);
   result.builds = [{ config: 'default', params: {}, failed: !!build.failed, blocked: false, errors: build.errors || [], commands: build.commands || [], log: build.log }];

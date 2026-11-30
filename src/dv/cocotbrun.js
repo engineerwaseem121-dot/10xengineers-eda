@@ -60,6 +60,14 @@ async function run(root, cfg, o) {
   const w = where(root);
   if (!w.mode) throw Object.assign(new Error(w.reason), { exitCode: 2 });
   const det = w.mode === 'container' ? Object.assign(sim.detect(simId, {}), { source: 'container' }) : sim.detect(simId, {});
+  // coverage: functional bins are always attributed (in external.publish); code coverage needs Verilator's --coverage
+  const covWant = runner.covMode(o.cov, 'functional');
+  const covModes = { code: covWant === 'code' || covWant === 'both', functional: covWant !== 'none' };
+  let codeCov = null;
+  const codeWanted = covModes.code;
+  const doCode = codeWanted && simId === 'verilator';
+  if (codeWanted && !doCode) log(`# code coverage needs Verilator (SIM=verilator); '${simId}' can run functional coverage only`);
+  if (doCode) { try { fs.rmSync(path.join(dir, 'sim_build'), { recursive: true, force: true }); } catch (e) { /* force a rebuild with --coverage */ } }
   const all = listTests(root, cfg);
   const tests = o.tests && o.tests.length ? o.tests : all;
   const seeds = (o.seeds && o.seeds.length ? o.seeds : [1]).map(Number);
@@ -79,12 +87,17 @@ async function run(root, cfg, o) {
     // cocotb 2.x matches the filter against the full name (test_<top>.<test>); its Makefile pastes the value into a
     // shell line unquoted, so the regex must avoid shell metacharacters
     const envv = { COCOTB_TEST_FILTER: `.${t}$`, COCOTB_RANDOM_SEED: String(seed), RANDOM_SEED: String(seed), COCOTB_RESULTS_FILE: resultsPath(dir, rd), COCOTB_ANSI_OUTPUT: '0', ...(o.iterations ? { ITERATIONS: String(o.iterations) } : {}) };
+    const mkArgs = ['-C', dir, `SIM=${simId}`].concat(doCode ? ['DVFLOW_COVERAGE=1'] : []);
     const c = w.mode === 'container'
-      ? { stage: 'simulate', cmd: 'ctr:make', args: ['-C', dir, `SIM=${simId}`], cwd: dir, ctrEnv: envv }
-      : { stage: 'simulate', cmd: 'make', args: ['-C', dir, `SIM=${simId}`], cwd: dir };
-    const shown = `make -C ${dirName} SIM=${simId} COCOTB_TEST_FILTER='.${t}$' COCOTB_RANDOM_SEED=${seed}`;
+      ? { stage: 'simulate', cmd: 'ctr:make', args: mkArgs, cwd: dir, ctrEnv: envv }
+      : { stage: 'simulate', cmd: 'make', args: mkArgs, cwd: dir };
+    const shown = `make -C ${dirName} SIM=${simId}${doCode ? ' DVFLOW_COVERAGE=1' : ''} COCOTB_TEST_FILTER='.${t}$' COCOTB_RANDOM_SEED=${seed}`;
     if (!commands.length) commands.push(shown);
     const r = await runner.runProc(c, lf, (o.timeoutS || 600) * 1000, o.token, w.mode === 'local' ? Object.assign({}, process.env, envv) : null, simId);
+    if (doCode) { // Verilator writes coverage.dat next to the run; keep one per test × seed for merging
+      const cand = [path.join(dir, 'coverage.dat'), path.join(dir, 'sim_build', 'coverage.dat')].find(f => fs.existsSync(f));
+      if (cand) { try { fs.renameSync(cand, path.join(rd, 'coverage.dat')); } catch (e) { try { fs.copyFileSync(cand, path.join(rd, 'coverage.dat')); fs.rmSync(cand, { force: true }); } catch (e2) { /* keep going */ } } }
+    }
     const text = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8') : '';
     const parsed = runner.parseSimLog(text);
     let status;
@@ -101,9 +114,17 @@ async function run(root, cfg, o) {
     log(`[${status.padEnd(10)}] ${t} seed=${seed} (${((r.ms || 0) / 1000).toFixed(2)}s) checks=${parsed.checks}${status === 'PASS' ? '' : ' — ' + firstError}`);
   }
   const pass = runs.filter(r => r.status === 'PASS').length;
+  if (doCode) { // merge every run's coverage.dat into line/branch/toggle coverage of the DUT files
+    const dats = runs.map(rr => path.join(runBase, rr.dir, 'coverage.dat')).filter(f => fs.existsSync(f));
+    try {
+      codeCov = require('./vcov').collect({ tool: det.tools && det.tools.verilator_coverage, container: !!det.container, dats, outDir: path.join(runBase, 'coverage'), dutFiles: cfg.dut.files, root, log });
+      if (codeCov.files) for (const k of Object.keys(codeCov.files)) if (codeCov.files[k]) codeCov.files[k] = path.relative(runBase, codeCov.files[k]).replace(/\\/g, '/');
+      if (codeCov.state !== 'reported') log(`!! coverage: ${codeCov.state} — ${codeCov.message}`);
+    } catch (e) { codeCov = { state: 'error', message: e.message }; log('!! coverage: ' + e.message); }
+  }
   let report = null;
   try {
-    const pub = require('./external').publish(root, cfg, { kind: 'cocotb', runId, simId, det, started: new Date(t0).toISOString(), runs, build: { failed: runs.length > 0 && runs.every(r => r.status === 'ERROR'), errors: [], commands, log: runs[0] ? runs[0].dir + '/sim.log' : null } });
+    const pub = require('./external').publish(root, cfg, { kind: 'cocotb', runId, simId, det, started: new Date(t0).toISOString(), runs, codeCov, covModes, build: { failed: runs.length > 0 && runs.every(r => r.status === 'ERROR'), errors: [], commands, log: runs[0] ? runs[0].dir + '/sim.log' : null } });
     report = pub.report;
     log(`   dashboard:       ${report}`);
     log(`   test plan:       ${require('./layout').planYaml(root)}`);

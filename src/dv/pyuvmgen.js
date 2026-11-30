@@ -76,6 +76,9 @@ COMPILE_ARGS += -g2012
 endif
 ifeq ($(SIM),verilator)
 EXTRA_ARGS += --timing -Wno-fatal -Wno-lint -Wno-style
+ifeq ($(DVFLOW_COVERAGE),1)
+EXTRA_ARGS += --coverage
+endif
 endif
 ${params}
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+- **Coverage for the cocotb and pyuvm flows.**
+  - **Functional coverage** is now reported for cocotb and pyuvm runs: the testbench bins are attributed from the scenarios each run actually executed (the same approach UVM uses), so the dashboard shows a real functional percentage for these flows instead of *"bins come from the simple testbench."* The functional note makes the attribution explicit.
+  - **Code coverage** (line/branch/toggle) is available via `dvflow cocotb|pyuvm --cov both` (or `--cov code`) when running on Verilator: the run builds with `--coverage`, each test × seed's `coverage.dat` is merged with `verilator_coverage`, and the uncovered DUT lines are listed on the dashboard. Icarus runs fall back to functional coverage only, with a note. The internal make flag is `DVFLOW_COVERAGE` so it does not collide with cocotb's own `COVERAGE` (Python) variable.
+- Verified on a counter: cocotb/pyuvm on Verilator report code 100% and functional coverage scaled to the scenarios run (e.g. 66.67% for a smoke+boundary subset, 100% for the full set).
+
 ## 0.21.3
 - **Refreshed screenshots from a real run.** The dashboard, sign-off and mutation images were regenerated from an actual 0.21.x regression of the counter design (SV 12/12 and 100% functional coverage, lint/synthesis sign-off, mutation score). The sign-off and mutation reports are now shown in the README's *Formal, sign-off and testbench quality* section. Documentation/assets only — no behaviour change.
 
