@@ -45,6 +45,18 @@ A mod-10 counter on QuestaSim, from RTL to a verified block. Each picture is a f
 | ![Dashboard](images/walkthrough/5-dashboard.jpg) **5 · Review the dashboard:** pass rate, coverage, checks and run time | ![Coverage](images/walkthrough/6-coverage.jpg) **6 · Close coverage:** which test hit which bin, and the holes |
 | ![Test plan updated](images/walkthrough/7-testplan-updated.jpg) **7 · Test plan updated:** PASS / FAIL and COVERED for every scenario | |
 
+**Step by step:**
+
+1. **Select the DUT** (`Ctrl+Alt+U`). The extension parses the RTL, lists the ports with their widths and directions, and identifies the clock and reset (edge, active level, sync/async). It then names the design type — here a *counter* — and shows *why* it decided that, so you can confirm or override before anything is generated.
+2. **Generate the testbenches** (`Ctrl+Alt+G`). From one reference model it writes four testbenches that share the same scenarios, requirement IDs and expected values: a self-checking SystemVerilog bench in `simple_sv_tb/`, a full UVM environment in `uvm_tb/`, a cocotb bench in `cocotb_simple_tb/`, and a pyuvm bench in `pyuvm_tb/`. Pick one mode or **All**. The test plan (`testplan/`) is written at the same time.
+3. **Review the test plan.** `testplan/testplan.xlsx` opens inside VS Code: every requirement is linked to the scenarios that exercise it and the coverage bins that measure it. This is the contract the runs are checked against — read it before you run, not after.
+4. **Run the regression** (`Ctrl+Alt+R`). You are asked whether to run the full suite or a single test, and whether to record waveforms. Each *test × seed × config* runs in its own `runs/<run-id>/…` folder with its own log, `results.json` and `junit.xml`. By default a waveform is written only when a test fails, and the failing seed is re-run so the `.vcd` is reproducible.
+5. **Review the dashboard** (`Ctrl+Alt+D`). A test × seed grid shows pass rate, per-scenario checks, coverage and run time. Click any cell to open its log and waveform; `Ctrl+K` searches everything.
+6. **Close coverage.** The coverage view shows which test hit which functional bin and which code lines were exercised, and lists the holes — the bins and lines nothing reached yet — so you know exactly what stimulus is still missing.
+7. **Test plan updated.** After the run, `testplan.xlsx` is rewritten with PASS / FAIL and COVERED per scenario, and the reason for every non-pass, so the plan always reflects the latest evidence.
+
+> Prefer the terminal or CI? The same seven steps are `dvflow init`, `generate`, (open the xlsx), `regress`, `report`, and the plan/coverage files are updated in place. See **Main commands** below.
+
 ## Features
 
 ### Testbench generation and identification
@@ -80,19 +92,46 @@ Every design has a `SPEC.md` and RTL proven against it by its own self-check. **
 
 ![Excel test plan in VS Code](images/demo/12-excel-testplan.png)
 
-### Debug
-- **Waveform viewer:** opens `.vcd` (plus `.fst` and `.lxt` through GTKWave's converters) with markers, search, diff, switching activity, `.gtkw` import, log correlation, and the value of each signal shown inline in your RTL.
-- **Protocol decoders (11):** APB, AHB-Lite, AXI4-Lite, AXI-Stream, Wishbone, SPI, SPI-Flash, I²C, UART, RISC-V trace and valid/ready, each with a transaction table.
-- **X-trace** walks an X back to the RTL line that creates it.
-- **Failure triage** names the output, expected vs actual, the input and the time, and opens the waveform there.
+### Debug: the waveform viewer, step by step
+The built-in waveform viewer opens `.vcd` directly (and `.fst` / `.lxt` through GTKWave's converters) — no external tool to launch. When a regression fails, **Failure triage** opens it for you at the exact signal and time of the mismatch.
 
 ![Waveform with decoders](images/demo/07-waveform-decoders.png)
+
+1. **Open a waveform.** Double-click a `.vcd`, or use **DV: Open Waveform**. From the dashboard, a failing run opens its wave at the failing time automatically.
+2. **Add signals.** Pick signals from the scope tree, or type in the search box with wildcards and bit-ranges (for example `bus_*` or `addr[7:0]`). The viewer remembers what you added, and you can import an existing GTKWave `.gtkw` layout.
+3. **Read values your way.** Each signal shows its value inline in binary, hex, decimal or ASCII; wide buses keep full precision via big-integer formatting, so a 64-bit address is exact. Hover the RTL and the live value of each signal is shown inline on its line.
+4. **Decode a protocol.** Group the interface signals and choose a decoder; the viewer turns the bit-level waveform into a **transaction table** — reads, writes, addresses, data and responses — instead of making you read handshakes by hand.
+5. **Check protocol compliance.** For decoded APB, AXI4-Lite, AXI-Stream, valid/ready, I²C, AHB-Lite and Wishbone, the viewer also checks the bus rules — address/data held stable through a transfer, `valid` not dropped before `ready`, SDA stable while SCL is high, `STB` only with `CYC`, and so on. Violations appear as red rows in the transaction stream with a `⚠ N protocol violation(s)` summary, so a bus-protocol bug is called out, not just shown.
+6. **Compare two runs.** **Wave: Diff** compares a passing and a failing `.vcd`. Choose raw-value diff, or transaction diff: the viewer decodes both runs and reports the first differing transaction plus each run's violation count — the fastest way to see what changed between a known-good run and a regression.
+7. **Trace an X or a state.** **X-trace** walks an unknown (`x`) value back to the RTL line that first produced it. FSM states are shown by name, and switching-activity highlights the busiest signals.
+
+### Protocol decoders (11)
+APB, AHB-Lite, AXI4-Lite, AXI-Stream, Wishbone, SPI, SPI-Flash, I²C, UART, RISC-V trace and valid/ready — each produces a transaction table, and the AMBA/handshake decoders also run the compliance checks above. The same decoders drive **Wave: Diff**'s transaction comparison, so you can diff at the protocol level, not just bit by bit.
 
 ### Formal, sign-off and testbench quality
 **DV: Sign-off Check** runs lint, Yosys synthesis (latches, logic depth), equivalence checking, gate-level simulation of your testbench on the netlist, and a SymbiYosys proof that the DUT matches the spec for every input. **DV: Mutation Test** plants bugs and reports how many your tests catch.
 
+### The generated UVM environment
+**DV: Generate Testbench → UVM** writes a complete, runnable environment in `uvm_tb/`, not a skeleton. Each piece is a real UVM class wired into the usual hierarchy:
+
+| File | Role |
+|---|---|
+| `tb/<dut>_if.sv` | **Interface** — the DUT's pins as a clocked `virtual interface`, shared through the `config_db` |
+| `agent/<dut>_seq_item.sv` | **Sequence item** — one transaction (the stimulus/response fields) |
+| `sequences/<dut>_sequences.sv` | **Sequences** — the scenarios turned into randomised stimulus (smoke, boundary, random…) |
+| `agent/<dut>_sequencer.sv` | **Sequencer** — hands items from the sequences to the driver |
+| `agent/<dut>_driver.sv` | **Driver** — drives each item onto the interface pins with the right timing |
+| `agent/<dut>_monitor.sv` | **Monitor** — samples the pins and rebuilds transactions for checking and coverage |
+| `env/<dut>_scoreboard.sv` | **Scoreboard** — compares what the monitor saw against the shared reference model |
+| `env/<dut>_coverage.sv` | **Coverage** — covergroups for the same bins as the test plan |
+| `agent/<dut>_env.sv`, `agent/<dut>_agent.sv` | **Agent / env** — assemble sequencer + driver + monitor + scoreboard + coverage |
+| `tests/<dut>_tests.sv` | **Tests** — one `uvm_test` per scenario, same names as the SV and cocotb benches |
+| `tb/tb_top.sv`, `<dut>_pkg.sv` | **Top + package** — clock/reset, DUT instance, and the package that ties it together |
+
+Run it with **DV: Run Regression** (or `dvflow uvm --sim questa|vcs|verilator`). Because the driver, monitor and scoreboard share the one reference model, the UVM result matches the SV and cocotb results scenario for scenario.
+
 ### UVM tools, language support and more
-- **UVM:** the architecture diagram, class graph, `config_db` cross-reference, UVM lint, and generators for sequence items and sequences.
+- **UVM tooling:** the architecture diagram, class graph, `config_db` cross-reference, UVM lint, and generators for extra sequence items and sequences.
 - **Language support:** SystemVerilog highlighting, completion, go to definition, references, hover and inlay hints.
 - **Lint and structure:** lint with waivers and quick fixes, Yosys schematics with *what drives this?*, and FSM diagrams.
 - **Other:** WaveDrom diagrams turned into SVA, RISC-V assembly, and an MCP server so AI agents can run and read your regressions.
