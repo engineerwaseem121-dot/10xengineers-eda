@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.22.1
+- **Clearer coverage wording for cocotb/pyuvm.** The dashboard functional-coverage note and the README now state explicitly that these flows attribute bins from the scenarios each run executed (not per-condition covergroup sampling), and point to the UVM testbench on Questa / VCS for sampled covergroups.
+
 ## 0.22.0
 - **Coverage for the cocotb and pyuvm flows.**
   - **Functional coverage** is now reported for cocotb and pyuvm runs: the testbench bins are attributed from the scenarios each run actually executed (the same approach UVM uses), so the dashboard shows a real functional percentage for these flows instead of *"bins come from the simple testbench."* The functional note makes the attribution explicit.

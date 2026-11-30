@@ -605,7 +605,7 @@ function functionalRow(meta, exec, countable, bins, fpct) {
     return Object.assign(base, { type: 'Functional (covergroup bins)', state: 'reported', pct: b && b.total ? Math.round(b.hit * 10000 / b.total) / 100 : c.covergroups.pct, hit: b ? b.hit : null, total: b ? b.total : null, note: `from the UCDB: ${c.covergroups.groups.length || 'all'} covergroup type(s), merged over ${c.runs} run(s)` });
   }
   const attributed = (meta.kind === 'cocotb' || meta.kind === 'pyuvm') && exec.length;
-  const note = `${bins.filter(x => x.state === 'waived').length} waived (excluded)` + (attributed ? ' · bins attributed from the scenarios the testbench executed' : '');
+  const note = `${bins.filter(x => x.state === 'waived').length} waived (excluded)` + (attributed ? ' · bins attributed from the scenarios this run executed, not per-condition covergroup sampling (run the UVM testbench on Questa / VCS for sampled covergroups)' : '');
   return Object.assign(base, { state: exec.length ? 'reported' : 'unavailable', pct: fpct, hit: countable.filter(x => x.state === 'hit').length, total: countable.length, note });
 }
 function covergroupRow(meta, caps) {
@@ -614,7 +614,8 @@ function covergroupRow(meta, caps) {
   if (meta.coverage && meta.coverage.functional === false) return Object.assign(base, { state: 'disabled', note: 'not requested (coverage: code only)' });
   const c = meta.codeCov;
   const uvm = meta.kind === 'uvm';
-  if (!c || c.state !== 'reported' || c.covergroups.pct == null) return Object.assign(base, { state: uvm ? 'unavailable' : 'not collected in this flow', note: uvm ? (c && c.state !== 'reported' ? c.message : 'no covergroup data in the merged UCDB (was coverage enabled for this run?)') : 'the simple testbench samples its own bins (row above); run the UVM testbench on Questa / VCS for covergroup coverage' });
+  const pyFlow = meta.kind === 'cocotb' || meta.kind === 'pyuvm';
+  if (!c || c.state !== 'reported' || c.covergroups.pct == null) return Object.assign(base, { state: uvm ? 'unavailable' : 'not collected in this flow', note: uvm ? (c && c.state !== 'reported' ? c.message : 'no covergroup data in the merged UCDB (was coverage enabled for this run?)') : pyFlow ? 'this flow does not sample SV covergroups; the functional row above is attributed from the scenarios this run executed — run the UVM testbench on Questa / VCS for sampled covergroups' : 'the simple testbench samples its own bins (row above); run the UVM testbench on Questa / VCS for covergroup coverage' });
   return Object.assign(base, { state: 'reported', pct: c.covergroups.pct, metrics: c.covergroups.metrics, groups: c.covergroups.groups, note: `${c.covergroups.groups.length} covergroup type(s)`, files: c.files });
 }
 
