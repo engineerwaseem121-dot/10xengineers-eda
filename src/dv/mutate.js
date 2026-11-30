@@ -152,6 +152,12 @@ async function run(root, o) {
       if (eq === 'equivalent') { status = 'equivalent'; why = 'formally equivalent to the original (Yosys equiv_*): no test can tell them apart'; }
       else if (eq === 'different') why = 'formally different from the original (Yosys), yet every test passed';
     }
+    // clock-edge polarity flips: the DUT just samples on the other edge — usually indistinguishable to a testbench
+    // and only a real hole if clock polarity is part of the spec. Flag it so users don't chase it.
+    if (status === 'survived' && /\bposedge → negedge\b/.test(mu.rule)) {
+      mu.clockPolarity = true;
+      why = 'clock-edge polarity flip — the DUT samples on the opposite edge; this is usually indistinguishable at the testbench level and only matters if clock polarity is part of the spec. Typically not a coverage hole.';
+    }
     const { text, ...meta } = mu;
     results.push(Object.assign(meta, { id: mid, status, killedBy: by, why: String(why).slice(0, 300), mutantFile: path.relative(dir, mfile).replace(/\\/g, '/') }));
     log(`[${status.toUpperCase().padEnd(8)}] ${mid} ${mu.file}:${mu.line}  ${mu.rule.padEnd(18)} ${mu.after}${by.length ? '   ← caught by ' + by.join(', ') : ''}`);
@@ -164,6 +170,7 @@ async function run(root, o) {
   out.report = path.join(dir, 'mutation.html');
   log(`== mutation score ${score == null ? 'n/a' : score + '%'}: ${killed} killed, ${survived} survived, ${equivalent} equivalent, ${invalid} invalid of ${results.length} (${out.seconds}s) · report: ${path.relative(root, out.report)}`);
   if (survived) log('   Survivors are bugs the testbench would miss: add a check or stimulus that tells the mutated line apart.');
+  if (results.some(r => r.clockPolarity && r.status === 'survived')) log('   Note: a surviving "posedge → negedge" is a clock-polarity flip — usually indistinguishable to a testbench and not a real hole unless clock polarity is part of the spec.');
   return out;
 }
 
@@ -189,7 +196,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:8px 12px;
 <div><h1>Mutation testing — ${esc(r.dut)}</h1><div class="muted">${esc(r.id)} · ${esc(r.simulator)} · ${r.ran} of ${r.possible} possible mutants · ${r.seconds}s</div></div>
 <div class="top"><svg class="ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" style="stroke:var(--border)"/><circle cx="40" cy="40" r="34" style="stroke:var(--${v >= 90 ? 'pass' : v >= 70 ? 'accent' : 'fail'})" stroke-dasharray="${(C * v / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)" stroke-linecap="round"/><text x="40" y="47" text-anchor="middle">${r.score == null ? 'n/a' : Math.round(r.score) + '%'}</text></svg>
 <div><div style="font-weight:600;margin-bottom:6px">Mutation score: the share of planted bugs the testbench caught</div><div class="k" style="grid-template-columns:repeat(5,auto)"><span><b style="color:var(--pass)">${r.killed}</b>killed</span><span><b style="color:var(--fail)">${r.survived}</b>survived</span><span><b>${r.equivalent || 0}</b>equivalent</span><span><b>${r.invalid}</b>did not compile</span><span><b>${r.ran}</b>mutants run</span></div>
-<p class="muted small" style="max-width:76ch;margin:10px 0 0">A <b>survived</b> mutant is a bug the tests would miss: add a check on the output it changes, or stimulus that makes the original and mutated code behave differently. <b>Equivalent</b> mutants were proven logically identical to the original with Yosys, so no test could catch them; they don't count against the score.</p></div></div>
+<p class="muted small" style="max-width:76ch;margin:10px 0 0">A <b>survived</b> mutant is a bug the tests would miss: add a check on the output it changes, or stimulus that makes the original and mutated code behave differently. <b>Equivalent</b> mutants were proven logically identical to the original with Yosys, so no test could catch them; they don't count against the score. A surviving <b>posedge → negedge</b> is a clock-polarity flip: the DUT simply samples on the opposite edge, which is usually indistinguishable to a testbench and only a real hole if clock polarity is part of the spec.</p></div></div>
 <div class="chips"><button class="on" data-f="all">All</button><button data-f="survived">Survived</button><button data-f="killed">Killed</button><button data-f="equivalent">Equivalent</button><button data-f="invalid">Did not compile</button></div>
 <div class="panel"><table><thead><tr><th>#</th><th>Result</th><th>Where</th><th>Mutation</th><th>Original → mutated line</th><th>Caught by</th></tr></thead><tbody id="rows">${rows}</tbody></table></div>
 </main><script>document.querySelector('.chips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;document.querySelectorAll('.chips button').forEach(function(x){x.classList.toggle('on',x===b)});var f=b.getAttribute('data-f');document.querySelectorAll('#rows tr').forEach(function(tr){tr.style.display=f==='all'||tr.classList.contains('st-'+f)?'':'none'})});</script></body></html>`;

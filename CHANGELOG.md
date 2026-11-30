@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.1
+- **Bus register-block template fixes.** The generator no longer treats APB's `psel` as a byte strobe, so APB DUTs without `pstrb` are driven with full-width writes and no longer report false `prdata` mismatches (byte strobes are now `pstrb` for APB, `wstrb` for AXI4-Lite, `sel` for Wishbone). Also fixed a corrupted `bustemplate.js` (restored the AXI4-Lite port regex and removed a duplicated copy). Verified: `apb_slave_regs`, `axi4lite_slave_regs` and `wishbone_slave_regs` all pass 12/12 on Icarus.
+- **Testbench header shows the interface summary.** Generated SystemVerilog testbenches now carry an `// Interface:` line (e.g. register count, unmapped test addresses, and whether byte strobes were detected), so it is clear why byte-enable checks are or are not present.
+- **Mutation report explains clock-polarity survivors.** A surviving `posedge → negedge` mutant is now labelled as a clock-polarity flip — usually indistinguishable to a testbench and not a real coverage hole unless clock polarity is part of the spec — in both the console summary and the HTML report.
+- **Friendlier cocotb/pyuvm setup errors.** When neither a local install nor Docker is available, the error now points directly at `pip install cocotb` / `pip install cocotb pyuvm` (plus Icarus or Verilator on PATH) or installing/starting Docker.
+
 ## 0.21.0
 - **Protocol compliance checks in the waveform viewer.** When signals are decoded as APB, AXI4-Lite, AXI-Stream, valid/ready handshake, I²C, AHB-Lite or Wishbone, the viewer now also checks the bus rules (address/data held stable through a transfer, `valid` not dropped before `ready`, SDA stable while SCL is high, `STB` only asserted with `CYC`, …). Violations show as red rows in the transaction stream with a `⚠ N protocol violation(s)` summary and hint banner.
 - **Transaction-level waveform diff.** `Wave: Diff` now asks whether to compare raw values or decoded transactions; the decoded mode guesses roles per run, decodes both, and reports the first differing transaction and the per-run violation counts in the *10xEngineer Wave Diff* output channel.

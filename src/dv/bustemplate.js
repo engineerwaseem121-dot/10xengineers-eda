@@ -248,7 +248,7 @@ ${end}`;
     seq: true, roles: { protocol }, inputs: inputsAll, outputs: ports.filter(p => p.dir === 'output').map(p => ({ name: p.name, width: p.width || 1 })),
     decl, reset: regs.map((x, i) => `    m_reg[${i}] = ${H(DW, x.reset & x.mask)};`).join('\n'), step: '', checks: [], checkCode: '    ;',
     requirements: reqs, scenarios: sc, bins, sva: '', svOnly: true,
-    note: `${label} register block: ${N} registers${unmapped.length ? `, ${unmapped.length} unmapped test addresses` : ''}`
+    note: `${label} register block: ${N} registers${unmapped.length ? `, ${unmapped.length} unmapped test addresses` : ''}; byte strobes ${strobes ? `present (${(r.strb || r.wstrb || r.sel).name}) — byte-enable writes are checked` : 'not on this interface — full-width writes only'}`
   };
 }
 

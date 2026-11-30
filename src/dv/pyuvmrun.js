@@ -24,7 +24,7 @@ function where(root) {
   const ct = require('./container');
   ct.configure({ roots: [root] });
   if (ct.canRun([root])) return { mode: 'container' };
-  return { mode: null, reason: 'pyuvm needs Python + cocotb + pyuvm: install them locally or run "10xEngineers EDA: Set Up Open-Source Toolchain"' };
+  return { mode: null, reason: 'pyuvm could not run: no local Python + cocotb + pyuvm ("pip install cocotb pyuvm" plus Icarus or Verilator on PATH), and the Docker toolchain is not set up. Install/start Docker, then run "10xEngineers EDA: Set Up Open-Source Toolchain".' };
 }
 
 function listTests(root, cfg) {
@@ -54,7 +54,7 @@ async function run(root, cfg, o) {
   if (!fs.existsSync(path.join(dir, 'Makefile'))) throw Object.assign(new Error(`${dirName}/Makefile not found: generate the pyuvm testbench first (DV: Generate Testbench → pyuvm).`), { exitCode: 3 });
   if (!localPyuvm()) {
     try { await require('./container').prepare({ need: true, log, token: o.token }); }
-    catch (e) { throw Object.assign(new Error('Docker toolchain: ' + e.message), { exitCode: 2 }); }
+    catch (e) { throw Object.assign(new Error(`pyuvm needs either a local install or the Docker toolchain. Fastest local path: "pip install cocotb pyuvm" plus Icarus or Verilator on PATH. Otherwise install/start Docker and run "10xEngineers EDA: Set Up Open-Source Toolchain". Docker is not available right now: ${e.message}`), { exitCode: 2 }); }
   }
   const w = where(root);
   if (!w.mode) throw Object.assign(new Error(w.reason), { exitCode: 2 });

@@ -23,7 +23,7 @@ function where(root) {
   const ct = require('./container');
   ct.configure({ roots: [root] });
   if (ct.canRun([root])) return { mode: 'container' };
-  return { mode: null, reason: 'cocotb is not installed locally and the container toolchain is not set up ("10xEngineers EDA: Set Up Open-Source Toolchain")' };
+  return { mode: null, reason: 'cocotb could not run: no local cocotb ("pip install cocotb" plus Icarus or Verilator on PATH), and the Docker toolchain is not set up. Install/start Docker, then run "10xEngineers EDA: Set Up Open-Source Toolchain".' };
 }
 
 /** names of the cocotb tests in cocotb_simple_tb/test_<top>.py (or legacy cocotb/) */
@@ -55,7 +55,7 @@ async function run(root, cfg, o) {
   if (!localCocotb()) {
     // first run without local tools: download the Docker image (once, with progress) before choosing the simulator
     try { await require('./container').prepare({ need: true, log, token: o.token }); }
-    catch (e) { throw Object.assign(new Error('Docker toolchain: ' + e.message), { exitCode: 2 }); }
+    catch (e) { throw Object.assign(new Error(`cocotb needs either a local install or the Docker toolchain. Fastest local path: "pip install cocotb" plus Icarus or Verilator on PATH. Otherwise install/start Docker and run "10xEngineers EDA: Set Up Open-Source Toolchain". Docker is not available right now: ${e.message}`), { exitCode: 2 }); }
   }
   const w = where(root);
   if (!w.mode) throw Object.assign(new Error(w.reason), { exitCode: 2 });
