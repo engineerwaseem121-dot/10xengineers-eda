@@ -164,7 +164,7 @@ function html(d) {
 <header class="top">
   <div class="top-in">
     <div class="id">
-      <div class="eyebrow">10xEngineers EDA · DV run</div>
+      <div class="eyebrow">10x EDA · DV run</div>
       <h1 id="title"></h1>
       <div class="sub" id="sub"></div>
     </div>
@@ -541,7 +541,7 @@ setTheme(readPref());
 
 /* ------------------------------------------------------------ header */
 $('#title').innerHTML = esc(m.dut) + ' <span class="run">' + esc(m.runId) + '</span>' + (m.kind && m.kind !== 'dv' ? ' <span class="pill t-mute" style="font-size:11.5px"><i></i>' + esc(m.testbench || m.kind) + '</span>' : '');
-document.querySelector('.eyebrow').textContent = '10xEngineers EDA · ' + (m.kind === 'uvm' ? 'UVM run' : m.kind === 'cocotb' ? 'cocotb run' : 'DV run');
+document.querySelector('.eyebrow').textContent = '10x EDA · ' + (m.kind === 'uvm' ? 'UVM run' : m.kind === 'cocotb' ? 'cocotb run' : 'DV run');
 $('#sub').innerHTML = [
   '<span><b>' + esc(m.simLabel) + '</b> ' + esc((m.simVersion || '').replace(/^.*?version\s*/i, '').split(' ')[0]) + '</span>',
   '<span>template <b>' + esc(m.template) + '</b></span>',

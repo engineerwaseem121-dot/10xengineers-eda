@@ -39,7 +39,7 @@ function pickActive(projects) {
 function register(context) {
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   item.command = 'tenxDebug.hub.open';
-  item.name = '10xEngineers EDA';
+  item.name = '10x EDA';
   context.subscriptions.push(item);
 
   let timer = null;
@@ -83,7 +83,7 @@ function register(context) {
       item.show();
     } catch (e) {
       item.text = '$(circuit-board) 10xEDA';
-      item.tooltip = '10xEngineers EDA';
+      item.tooltip = '10x EDA';
       item.show();
     }
   };

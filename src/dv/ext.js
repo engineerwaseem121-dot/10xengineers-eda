@@ -11,7 +11,7 @@ const hdl = require('../hdlparse');
 
 function register(context) {
   const sub = d => context.subscriptions.push(d);
-  const out = vscode.window.createOutputChannel('10xEngineers EDA DV');
+  const out = vscode.window.createOutputChannel('10x EDA DV');
   sub(out);
   const diag = vscode.languages.createDiagnosticCollection('dvflow');
   sub(diag);

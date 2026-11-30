@@ -1,8 +1,8 @@
 {
   "name": "10xengineer-eda",
-  "displayName": "10xEngineers EDA",
+  "displayName": "10x EDA",
   "description": "Verilog, SystemVerilog and UVM verification in VS Code: generate SV/UVM/cocotb testbenches from RTL, run Icarus/Verilator/Questa/VCS regressions, waveforms, coverage, formal and sign-off. Docker installs the open-source tools automatically.",
-  "version": "0.22.1",
+  "version": "0.23.0",
   "publisher": "WaseemAbbas",
   "repository": {
     "type": "git",
@@ -29,7 +29,8 @@
     "Testing",
     "Visualization",
     "Linters",
-    "Snippets"
+    "Snippets",
+    "Education"
   ],
   "keywords": [
     "verilog",
@@ -61,7 +62,41 @@
     "fpga",
     "eda",
     "simulation",
-    "riscv"
+    "riscv",
+    "sv",
+    "vhdl",
+    "ghdl",
+    "pyuvm",
+    "design verification",
+    "hardware verification",
+    "functional coverage",
+    "code coverage",
+    "mutation testing",
+    "constrained random",
+    "assertions",
+    "sva",
+    "sign-off",
+    "chip design",
+    "digital design",
+    "digital logic",
+    "semiconductor",
+    "vlsi",
+    "hdl simulator",
+    "vcd viewer",
+    "gtkwave",
+    "waveform analysis",
+    "axi",
+    "ahb",
+    "apb",
+    "wishbone",
+    "symbiyosys",
+    "gate level",
+    "netlist",
+    "fsm extraction",
+    "education",
+    "learn verilog",
+    "learn uvm",
+    "verification ip"
   ],
   "main": "./extension.js",
   "capabilities": {
@@ -206,7 +241,7 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "tenxDebug.mcp",
-        "label": "10xEngineers EDA (coverage, testplan, FSM, UVM)"
+        "label": "10x EDA (coverage, testplan, FSM, UVM)"
       }
     ],
     "grammars": [
@@ -265,7 +300,7 @@
       },
       {
         "viewType": "tenxDebug.waveform",
-        "displayName": "10xEngineers EDA Waveform Viewer",
+        "displayName": "10x EDA Waveform Viewer",
         "selector": [
           {
             "filenamePattern": "*.vcd"
@@ -290,437 +325,437 @@
       {
         "command": "tenxDebug.openWaveform",
         "title": "Open Waveform (VCD)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(pulse)"
       },
       {
         "command": "tenxDebug.showFsm",
         "title": "Show FSM Diagram",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(type-hierarchy)"
       },
       {
         "command": "tenxDebug.refreshFsms",
         "title": "Rescan FSMs in Workspace",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(refresh)"
       },
       {
         "command": "tenxDebug.refreshWaves",
         "title": "Refresh Waveform List",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(refresh)"
       },
       {
         "command": "tenxDebug.copyFsmMermaid",
         "title": "Copy FSM as Mermaid",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.lintFile",
         "title": "Lint Current File (Verilator / Icarus)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.newUvmAgent",
         "title": "Generate UVM Environment (from DUT)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(wand)"
       },
       {
         "command": "tenxDebug.openCoverage",
         "title": "Open Coverage Report (UCDB / vcover / LCOV / Verilator)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(graph)"
       },
       {
         "command": "tenxDebug.coverageDashboard",
         "title": "Show Coverage Dashboard",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(dashboard)"
       },
       {
         "command": "tenxDebug.toggleCoverageHighlight",
         "title": "Toggle Coverage Highlighting in Editor",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.refreshCoverage",
         "title": "Refresh Coverage List",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(refresh)"
       },
       {
         "command": "tenxDebug.configureQuesta",
         "title": "Configure Questa / ModelSim Path",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(gear)"
       },
       {
         "command": "tenxDebug.runQuesta",
         "title": "Run Questa Simulation (+ coverage)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(play)"
       },
       {
         "command": "tenxDebug.addToSourceList",
         "title": "Add to Source List (files.f)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.validateSourceList",
         "title": "Validate Source List (files.f)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.loadTestplan",
         "title": "Load Testplan (.testplan / vplan.csv)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(checklist)"
       },
       {
         "command": "tenxDebug.specToTestplan",
         "title": "Extract Testplan from Spec",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(book)"
       },
       {
         "command": "tenxDebug.runRegression",
         "title": "Run Regression (regression.json)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(run-all)"
       },
       {
         "command": "tenxDebug.validateTestbench",
         "title": "UVM: Validate Testbench",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(verified)"
       },
       {
         "command": "tenxDebug.updateSourceList",
         "title": "UVM: Update Source List",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.genSeqItem",
         "title": "UVM: Generate Sequence Item",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.genBasicSequence",
         "title": "UVM: Generate Basic Sequence",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.classGraph",
         "title": "UVM: Show Class Graph",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(git-merge)"
       },
       {
         "command": "tenxDebug.uvmArchitecture",
         "title": "UVM: Show Architecture Diagram",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(type-hierarchy)"
       },
       {
         "command": "tenxDebug.demo.create",
         "title": "Create Demo Project (guided tour)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(rocket)"
       },
       {
         "command": "tenxDebug.demo.tour",
         "title": "Open Demo Tour",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(play-circle)"
       },
       {
         "command": "tenxDebug.dv.signoff",
         "title": "Sign-off Check",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(verified)"
       },
       {
         "command": "tenxDebug.dv.synth",
         "title": "Synthesize DUT (Yosys)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(circuit-board)"
       },
       {
         "command": "tenxDebug.dv.gls",
         "title": "Gate-Level Simulation",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.formalProve",
         "title": "Formal Proof",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(law)"
       },
       {
         "command": "tenxDebug.dv.mutate",
         "title": "Mutation Test",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(bug)"
       },
       {
         "command": "tenxDebug.toolchain.setup",
         "title": "Set Up Open-Source Toolchain (Docker)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(package)"
       },
       {
         "command": "tenxDebug.toolchain.update",
         "title": "Update Simulation Tools (Docker image)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(cloud-download)"
       },
       {
         "command": "tenxDebug.toolchain.status",
         "title": "Open-Source Toolchain: Status",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(info)"
       },
       {
         "command": "tenxDebug.toolchain.terminal",
         "title": "Open-Source Toolchain: Open Terminal in Container",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(terminal)"
       },
       {
         "command": "tenxDebug.toolchain.mode",
         "title": "Open-Source Toolchain: Switch Mode (auto / container / local)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.toolchain.stop",
         "title": "Open-Source Toolchain: Stop Containers",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.showDrivers",
         "title": "Show Drivers",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.showLoads",
         "title": "Show Loads",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.showAssertCover",
         "title": "Show Assertions & Coverage Using Signal",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.refreshHierarchy",
         "title": "Refresh Hierarchy",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(refresh)"
       },
       {
         "command": "tenxDebug.filterHierarchy",
         "title": "Filter Hierarchy",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(filter)"
       },
       {
         "command": "tenxDebug.copyMcpConfig",
         "title": "Copy MCP Server Config (for AI agents)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.selectDut",
         "title": "Select DUT",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(target)"
       },
       {
         "command": "tenxDebug.dv.generateTestPlan",
         "title": "Generate Test Plan",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.newFromLibrary",
         "title": "New Design from Library",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(library)"
       },
       {
         "command": "tenxDebug.dv.writeBehaviour",
         "title": "Write Expected Behaviour",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(edit)"
       },
       {
         "command": "tenxDebug.dv.viewTestPlan",
         "title": "View Test Plan (Excel)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(table)"
       },
       {
         "command": "tenxDebug.xlsx.view",
         "title": "Excel: View in VS Code",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(table)"
       },
       {
         "command": "tenxDebug.dv.fixQuotes",
         "title": "Fix Typographic Quotes in DUT",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.generateTestbench",
         "title": "Generate Testbench",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(wand)"
       },
       {
         "command": "tenxDebug.dv.runTest",
         "title": "Run Test",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(play)"
       },
       {
         "command": "tenxDebug.dv.runRegression",
         "title": "Run Regression",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(run-all)"
       },
       {
         "command": "tenxDebug.dv.openDashboard",
         "title": "Open Dashboard",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(dashboard)"
       },
       {
         "command": "tenxDebug.dv.rerunFailed",
         "title": "Rerun Failed Test",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.openFailure",
         "title": "Open Failure Artifacts",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.capabilities",
         "title": "Show Simulator Capabilities",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.aiSummarize",
         "title": "Summarize Failure with AI (opt-in)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.aiDraftScenarios",
         "title": "Draft Scenarios with AI (opt-in)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.configureSimulators",
         "title": "Configure Simulators",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(gear)"
       },
       {
         "command": "tenxDebug.dv.doctor",
         "title": "Check Tools",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(pulse)"
       },
       {
         "command": "tenxDebug.dv.retry",
         "title": "Retry Last Run",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(debug-restart)"
       },
       {
         "command": "tenxDebug.dv.selectSimulator",
         "title": "Select Simulator",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.runFormal",
         "title": "Run Formal (SymbiYosys)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.exportTestPlanExcel",
         "title": "Export Test Plan to Excel",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.openCounterexample",
         "title": "Open Counterexample",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(pulse)"
       },
       {
         "command": "tenxDebug.wave.diff",
         "title": "Waveform: Compare Two Waveforms (diff)",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(diff)"
       },
       {
         "command": "tenxDebug.wave.toggleInlineValues",
         "title": "Waveform: Toggle Inline Signal Values in RTL",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.wavedrom.preview",
         "title": "WaveDrom: Preview Timing Diagram + Generate SVA",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(graph-line)"
       },
       {
         "command": "tenxDebug.wavedrom.exportSva",
         "title": "WaveDrom: Export Assertions (.sv)",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.netlist.open",
         "title": "Schematic: Open Yosys JSON Netlist",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(circuit-board)"
       },
       {
         "command": "tenxDebug.netlist.synthesize",
         "title": "Schematic: Synthesize with Yosys and Show",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.netlist.whatDrives",
         "title": "Schematic: What Drives This?",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.netlist.whatLoads",
         "title": "Schematic: What Does This Drive?",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.lint.waive",
         "title": "Lint: Waive Finding",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.lint.openWaivers",
         "title": "Lint: Open Waivers File",
-        "category": "10xEngineers EDA"
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.hub.open",
         "title": "Open DV Hub",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(home)"
       },
       {
         "command": "tenxDebug.onboarding.wizard",
         "title": "Choose Start Path",
-        "category": "10xEngineers EDA",
+        "category": "10x EDA",
         "icon": "$(compass)"
       }
     ],
@@ -755,7 +790,7 @@
         "properties": {
           "task": {
             "type": "string",
-            "description": "10xEngineers EDA task kind"
+            "description": "10x EDA task kind"
           },
           "test": {
             "type": "string",
@@ -1098,7 +1133,7 @@
     "walkthroughs": [
       {
         "id": "tenxDebug.gettingStarted",
-        "title": "10xEngineers EDA: from one RTL file to a verified design",
+        "title": "10x EDA: from one RTL file to a verified design",
         "description": "From a single Verilog/SystemVerilog file to self-checking SV, UVM and cocotb testbenches, a regression dashboard, an Excel test plan and sign-off. Only Docker is needed; the tools download by themselves.",
         "steps": [
           {
@@ -1244,7 +1279,7 @@
       "activitybar": [
         {
           "id": "tenxDebug",
-          "title": "10xEngineers EDA",
+          "title": "10x EDA",
           "icon": "media/activity.svg"
         }
       ]
@@ -1293,7 +1328,7 @@
       }
     ],
     "configuration": {
-      "title": "10xEngineers EDA",
+      "title": "10x EDA",
       "properties": {
         "tenxDebug.lint.tool": {
           "type": "string",
@@ -1754,7 +1789,7 @@
       },
       {
         "id": "tenxDebug.editor.nav",
-        "label": "10xEngineers EDA"
+        "label": "10x EDA"
       }
     ],
     "keybindings": [

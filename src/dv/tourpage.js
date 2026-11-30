@@ -63,14 +63,14 @@ button[disabled]{opacity:.6;cursor:wait}button.sec{background:transparent;color:
 .note{border-left:3px solid var(--warn);padding:8px 12px;background:var(--panel)}
 .acts{display:grid;gap:6px;justify-items:end}
 </style></head><body><main>
-<div><h1>10xEngineers EDA: Demo Tour</h1><div class="sub">Project: ${esc(state.root)} · one RTL file (<code>${esc(state.dutFile)}</code>) → testbenches, regression, coverage, UVM, cocotb, formal, sign-off</div></div>
+<div><h1>10x EDA: Demo Tour</h1><div class="sub">Project: ${esc(state.root)} · one RTL file (<code>${esc(state.dutFile)}</code>) → testbenches, regression, coverage, UVM, cocotb, formal, sign-off</div></div>
 <div class="bar"><i style="width:${Math.round(100 * n / STEPS.length)}%"></i></div>
 <div class="sub">${n} of ${STEPS.length} steps done. Each button does the whole step, with no prompts. Run them in order; the bug step needs the regression first.</div>
 ${state.bug ? '<div class="note"><b>A demo bug is planted in the DUT.</b> Step "Fix it and confirm" puts the original back.</div>' : ''}
 ${STEPS.map((s, i) => `<div class="step${done[s.id] ? ' done' : ''}" id="s-${s.id}"><div class="num">${done[s.id] ? '✓' : i + 1}</div>
 <div><h2>${esc(s.title)}</h2><p class="what">${esc(s.what)}</p><p class="ben"><b>Why it matters:</b> ${esc(s.benefit)}</p>${s.cli ? `<code>CLI: ${esc(s.cli)}</code>` : ''}</div>
 <div class="acts"><button data-act="${s.id}">${esc(s.act)}</button>${done[s.id] && /regress|coverage|uvm|cocotb|bug|fix/.test(s.id) ? '<button class="sec" data-act="dashboard">Dashboard</button>' : ''}</div></div>`).join('')}
-<div class="sub">Restart the tour any time with <b>10xEngineers EDA: Open Demo Tour</b>. Use your own design with <b>DV: Select DUT</b> (or <code>dvflow init --file your.sv</code>).</div>
+<div class="sub">Restart the tour any time with <b>10x EDA: Open Demo Tour</b>. Use your own design with <b>DV: Select DUT</b> (or <code>dvflow init --file your.sv</code>).</div>
 </main><script>
 const vs = acquireVsCodeApi();
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (!b) return; document.querySelectorAll('button[data-act]').forEach(x => x.disabled = true); b.textContent = 'Running…'; vs.postMessage({ type: 'act', id: b.getAttribute('data-act') }); });

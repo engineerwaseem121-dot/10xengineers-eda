@@ -2,7 +2,7 @@
 
 You only need **Docker**: Docker Desktop on Windows or macOS, or Docker Engine on Linux or inside WSL. Start it once.
 
-The first run that needs a tool downloads one image with all of them (about 1.2 GB, with progress in *Output → 10xEngineers EDA*), checks every tool, and reuses it after that:
+The first run that needs a tool downloads one image with all of them (about 1.2 GB, with progress in *Output → 10x EDA*), checks every tool, and reuses it after that:
 
 | Tool | Used for |
 |---|---|

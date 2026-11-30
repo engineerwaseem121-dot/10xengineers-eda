@@ -334,7 +334,7 @@ function register(context, deps) {
     }
     return false;
   };
-  const out = () => (api.chan = api.chan || vscode.window.createOutputChannel('10xEngineer Waveform'));
+  const out = () => (api.chan = api.chan || vscode.window.createOutputChannel('10x EDA Waveform'));
 
   /* --- RTL index for X-trace and cross-probe (workspace HDL + files next to the dump), cached for 5 s */
   let rtlCache = null;
@@ -467,7 +467,7 @@ function register(context, deps) {
       const a = decodeRun(await api.loadText(A)), b = decodeRun(await api.loadText(B));
       return { a, b, d: WT.diffTransactions(a.tx, b.tx) };
     });
-    const out = (api.diffOut = api.diffOut || vscode.window.createOutputChannel('10xEngineer Wave Diff'));
+    const out = (api.diffOut = api.diffOut || vscode.window.createOutputChannel('10x EDA Wave Diff'));
     out.clear();
     out.appendLine(`Protocol: ${proto.label}`);
     out.appendLine(`A: ${A.fsPath}  (${res.a.tx.length} transaction(s), ${res.a.viol.length} violation(s); roles: ${res.a.roles.join(', ') || 'none mapped'})`);
@@ -509,7 +509,7 @@ function register(context, deps) {
     const { pa, r } = res;
     const ts = pa.meta.timescale;
     const fmtT = t => { const s = t * tickSeconds(ts); for (const [u, e] of [['s', 0], ['ms', -3], ['us', -6], ['ns', -9], ['ps', -12], ['fs', -15]]) if (Math.abs(s) >= Math.pow(10, e) || u === 'fs') return (+(s / Math.pow(10, e)).toFixed(3)) + ' ' + u; return String(t); };
-    const out = vscode.window.createOutputChannel ? (api.diffOut = api.diffOut || vscode.window.createOutputChannel('10xEngineer Wave Diff')) : null;
+    const out = vscode.window.createOutputChannel ? (api.diffOut = api.diffOut || vscode.window.createOutputChannel('10x EDA Wave Diff')) : null;
     if (out) {
       out.clear();
       out.appendLine(`A: ${A.fsPath}\nB: ${B.fsPath}\ncompared ${r.compared} signals · ${r.diffs.length} differ · only in A: ${r.onlyA.length} · only in B: ${r.onlyB.length}\n`);

@@ -22,7 +22,7 @@ const COV_EXTS = ['ucdb', 'txt', 'rpt', 'log', 'info', 'dat', 'json'];
 function register(context, h) {
   const { cfg, nonce, csp, revealLine } = h;
   const sub = d => context.subscriptions.push(d);
-  const out = vscode.window.createOutputChannel('10xEngineers EDA');
+  const out = vscode.window.createOutputChannel('10x EDA');
   sub(out);
 
   /* ================================================================ coverage state */
@@ -142,13 +142,13 @@ function register(context, h) {
 
   async function ucdbToReport(ucdb) {
     const bin = await questaBin(true);
-    if (!bin) throw new Error('Questa (vcover) is needed to read .ucdb files. Run "10xEngineers EDA: Configure Questa Path".');
+    if (!bin) throw new Error('Questa (vcover) is needed to read .ucdb files. Run "10x EDA: Configure Questa Path".');
     const outFile = ucdb.replace(/\.ucdb$/i, '') + '_report.txt';
     const args = ['report', ...cfg().get('questa.reportArgs', ['-details']), '-output', outFile, ucdb];
     out.appendLine(`> ${questa.binPath(bin, 'vcover')} ${args.join(' ')}`);
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'vcover report ' + path.basename(ucdb) }, () => questa.run(bin, 'vcover', args, path.dirname(ucdb)));
     out.append(r.out);
-    if (!fs.existsSync(outFile)) { out.show(true); throw new Error('vcover report failed — see the "10xEngineers EDA" output channel.'); }
+    if (!fs.existsSync(outFile)) { out.show(true); throw new Error('vcover report failed — see the "10x EDA" output channel.'); }
     return outFile;
   }
 
@@ -171,11 +171,11 @@ function register(context, h) {
       showPanel();
       postModel(hist);
       status.text = `$(shield) Cov ${model.total != null ? model.total.toFixed(1) + '%' : 'n/a'}`;
-      status.tooltip = `10xEngineers EDA coverage — ${path.basename(file)} (click for dashboard)`;
+      status.tooltip = `10x EDA coverage — ${path.basename(file)} (click for dashboard)`;
       status.show();
       applyDecorations();
     } catch (e) {
-      vscode.window.showErrorMessage('10xEngineers EDA coverage: ' + (e.message || e));
+      vscode.window.showErrorMessage('10x EDA coverage: ' + (e.message || e));
     }
   }
 
@@ -199,7 +199,7 @@ function register(context, h) {
 
   function showPanel() {
     if (cov.panel) { cov.panel.reveal(undefined, true); return; }
-    const panel = vscode.window.createWebviewPanel('tenxDebug.coverage', '10xEngineers EDA Coverage', vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel('tenxDebug.coverage', '10x EDA Coverage', vscode.ViewColumn.Active, {
       enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')]
     });
     panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'media', 'activity.svg');
@@ -207,8 +207,8 @@ function register(context, h) {
     const u = f => panel.webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, 'media', f));
     panel.webview.html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${csp(panel.webview, n)}">
-<link rel="stylesheet" href="${u('coverage.css')}"><title>10xEngineers EDA Coverage</title></head><body>
-<header><h1>10xEngineers EDA Coverage</h1><span class="src" id="src"></span><span class="grow"></span>
+<link rel="stylesheet" href="${u('coverage.css')}"><title>10x EDA Coverage</title></head><body>
+<header><h1>10x EDA Coverage</h1><span class="src" id="src"></span><span class="grow"></span>
 <label style="color:var(--muted)">Goal % <input type="text" id="goal" style="width:42px" value="90"></label>
 <button id="bOpen" title="Open another report / UCDB (select several UCDBs to merge)">Open…</button>
 <button id="bReload" title="Reload from disk">Reload</button>
@@ -225,7 +225,7 @@ function register(context, h) {
         case 'openOther': openCoverage(); break;
         case 'goal': await cfg().update('coverage.goal', m.goal, vscode.ConfigurationTarget.Workspace).then(undefined, () => cfg().update('coverage.goal', m.goal, vscode.ConfigurationTarget.Global)); break;
         case 'copy': await vscode.env.clipboard.writeText(m.text); vscode.window.setStatusBarMessage('Copied', 2000); break;
-        case 'highlight': cov.highlight = true; applyDecorations(); vscode.window.showInformationMessage('Coverage highlighting on: red = never executed, green = covered. Toggle with "10xEngineers EDA: Toggle Coverage Highlighting".'); break;
+        case 'highlight': cov.highlight = true; applyDecorations(); vscode.window.showInformationMessage('Coverage highlighting on: red = never executed, green = covered. Toggle with "10x EDA: Toggle Coverage Highlighting".'); break;
         case 'open': {
           const p = await resolveSource(m.file);
           if (!p) { vscode.window.showWarningMessage('Source not found in workspace: ' + m.file); break; }
@@ -315,7 +315,7 @@ function register(context, h) {
     else {
       const dos = await vscode.workspace.findFiles('**/run.do', '**/node_modules/**', 50);
       if (!dos.length) {
-        vscode.window.showWarningMessage('No run.do found. Generate an environment with "10xEngineers EDA: Generate UVM Environment" or add a run.do next to your files.f.');
+        vscode.window.showWarningMessage('No run.do found. Generate an environment with "10x EDA: Generate UVM Environment" or add a run.do next to your files.f.');
         return;
       }
       const p = dos.length === 1 ? { d: path.dirname(dos[0].fsPath) } : await vscode.window.showQuickPick(dos.map(u => ({ label: vscode.workspace.asRelativePath(path.dirname(u.fsPath)), d: path.dirname(u.fsPath) })), { placeHolder: 'Testbench folder' });
@@ -340,7 +340,7 @@ function register(context, h) {
     const doCmd = test ? `do run.do ${test} ${mode.v}` : 'do run.do';
     const args = mode.v === 'gui' ? ['-do', doCmd] : ['-c', '-do', doCmd];
     const ws = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(dir)) || (vscode.workspace.workspaceFolders || [])[0];
-    const task = new vscode.Task({ type: 'tenxDebug', task: 'questa', test }, ws || vscode.TaskScope.Workspace, `Questa ${test || 'sim'}`, '10xEngineers EDA', new vscode.ProcessExecution(vsim, args, { cwd: dir }), []);
+    const task = new vscode.Task({ type: 'tenxDebug', task: 'questa', test }, ws || vscode.TaskScope.Workspace, `Questa ${test || 'sim'}`, '10x EDA', new vscode.ProcessExecution(vsim, args, { cwd: dir }), []);
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
     const started = Date.now();
     const exec = await vscode.tasks.executeTask(task);
@@ -388,7 +388,7 @@ function register(context, h) {
       if (!mods.length) { vscode.window.showErrorMessage('No module found in ' + path.basename(dutFile)); return; }
       dut = mods.length === 1 ? mods[0] : (await vscode.window.showQuickPick(mods.map(m => ({ label: m.name, description: `${m.ports.length} ports`, m })), { placeHolder: 'Which module is the DUT?', ignoreFocusOut: true }) || {}).m;
       if (!dut) return;
-      if (!dut.ports.length) { vscode.window.showErrorMessage(`Module ${dut.name} has no ports that 10xEngineers EDA could parse.`); return; }
+      if (!dut.ports.length) { vscode.window.showErrorMessage(`Module ${dut.name} has no ports that 10x EDA could parse.`); return; }
     }
 
     // 2) name
@@ -748,7 +748,7 @@ function register(context, h) {
   async function publishTestingCoverage() {
     try {
       if (!cov.model || !vscode.tests || !vscode.FileCoverage || !Object.keys(cov.model.code).length) return;
-      if (!testCtrl) { testCtrl = vscode.tests.createTestController('tenxDebugCoverage', '10xEngineers EDA Coverage'); sub(testCtrl); }
+      if (!testCtrl) { testCtrl = vscode.tests.createTestController('tenxDebugCoverage', '10x EDA Coverage'); sub(testCtrl); }
       const run = testCtrl.createTestRun(new vscode.TestRunRequest(), 'Coverage: ' + path.basename(cov.file), false);
       for (const [f, lines] of Object.entries(cov.model.code)) {
         const p = await resolveSource(f);

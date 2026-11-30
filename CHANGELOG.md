@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0
+- **Renamed to "10x EDA".** Marketplace display name, command-palette category, views, walkthrough, tour, status bar, dashboards, Output channels and docs now all read **10x EDA** (extension ID and publisher are unchanged, so existing installs update in place).
+- **Better discoverability (SEO).** Added the **Education** category and many search keywords — SystemVerilog, UVM/pyUVM, ASIC, FPGA, VLSI, design/hardware verification, functional & code coverage, mutation testing, assertions/SVA, sign-off, AXI/AHB/APB/Wishbone, VCD/GTKWave waveform analysis, and more.
+
 ## 0.22.1
 - **Clearer coverage wording for cocotb/pyuvm.** The dashboard functional-coverage note and the README now state explicitly that these flows attribute bins from the scenarios each run executed (not per-condition covergroup sampling), and point to the UVM testbench on Questa / VCS for sampled covergroups.
 

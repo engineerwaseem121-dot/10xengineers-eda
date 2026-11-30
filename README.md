@@ -1,4 +1,4 @@
-# 10xEngineers EDA
+# 10x EDA
 
 **The design-verification suite for VS Code and Cursor.** Open one RTL file and get self-checking SystemVerilog, UVM and cocotb testbenches, regressions on Icarus, Verilator, Questa or VCS, a live dashboard, an Excel test plan, waveforms with protocol decoders, formal proof and sign-off. No simulator install and no license are needed for the open-source flow.
 
@@ -26,11 +26,11 @@
 | Step | Do this |
 |---|---|
 | **1. Install Docker** | Docker Desktop (Windows, macOS) or Docker Engine (Linux or WSL). Start it once. Skip this step if your simulators are already installed |
-| **2. Install the extension** | Extensions view (`Ctrl+Shift+X`) → **10xEngineers EDA** → Install |
+| **2. Install the extension** | Extensions view (`Ctrl+Shift+X`) → **10x EDA** → Install |
 | **3. Open your design** | Open the `.sv` file. Use the **DV Hub** (activity bar) or `Ctrl+Alt+U` → **Select DUT**, then **Generate Testbench** |
 | **4. Run** | `Ctrl+Alt+R` **Run Regression** → `Ctrl+Alt+D` **Open Dashboard**. The first run downloads the tools once (~1.2 GB, with progress in the Output panel) |
 
-New to it? The first-run wizard picks a start path (demo, new RTL, existing repo, or library). **Create Demo Project** opens a guided tour; **Help → Welcome → 10xEngineers EDA** walks through each step.
+New to it? The first-run wizard picks a start path (demo, new RTL, existing repo, or library). **Create Demo Project** opens a guided tour; **Help → Welcome → 10x EDA** walks through each step.
 
 ![What happens when you press Run](images/docker-first-run.png)
 
@@ -169,7 +169,7 @@ Every step is also a terminal command, for make and CI: `dvflow init`, `regress`
 
 ## Main commands
 
-All commands are in the Command Palette (`Ctrl+Shift+P`) under **10xEngineers EDA**.
+All commands are in the Command Palette (`Ctrl+Shift+P`) under **10x EDA**.
 
 | Area | Commands | Shortcut |
 |---|---|---|

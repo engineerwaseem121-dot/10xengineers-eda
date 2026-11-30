@@ -11,7 +11,7 @@ const ct = require('./dv/container');
 
 function register(context) {
   const sub = d => context.subscriptions.push(d);
-  const out = vscode.window.createOutputChannel('10xEngineers EDA Toolchain');
+  const out = vscode.window.createOutputChannel('10x EDA Toolchain');
   sub(out);
   const cfg = () => vscode.workspace.getConfiguration('tenxDebug');
   const dockerDir = path.join(context.extensionUri.fsPath, 'container');

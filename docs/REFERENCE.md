@@ -1,10 +1,10 @@
-# 10xEngineers EDA: reference
+# 10x EDA: reference
 
 The full reference for every feature. Start with the [README](../README.md) for an overview.
 
 ## Why design-verification engineers switch
 
-| You used to… | With 10xEngineers EDA |
+| You used to… | With 10x EDA |
 |---|---|
 | Write a testbench by hand before you can run anything | Pick your RTL file; get a **self-checking SV testbench, a full UVM environment and a cocotb testbench**, wired to your DUT's ports, in seconds |
 | Need a Questa/VCS license to run UVM | Run **UVM on Verilator**, free |
@@ -151,7 +151,7 @@ endmodule
 ## Quick start: the 5-minute demo
 
 1. Install and start **Docker** (see [Get started](../README.md#get-started-in-4-steps)).
-2. Run `Ctrl+Shift+P` → **10xEngineers EDA: Create Demo Project** and pick a folder.
+2. Run `Ctrl+Shift+P` → **10x EDA: Create Demo Project** and pick a folder.
 3. Press the first button of the tour. On the first run the tools image downloads by itself (progress in the Output panel); nothing to build.
 
 The demo opens with a **Demo Tour**: one button per feature, and each step says what it does and why it matters.
@@ -171,7 +171,7 @@ The demo opens with a **Demo Tour**: one button per feature, and each step says 
 | 11 | Mutation testing | Bugs planted automatically, and how many the tests catch |
 | 12 | Sign-off | Lint, synthesis, equivalence, gate-level simulation and formal in one checklist |
 
-The same tour is the first step of **Help → Welcome → 10xEngineers EDA: from one RTL file to a verified design**.
+The same tour is the first step of **Help → Welcome → 10x EDA: from one RTL file to a verified design**.
 
 ---
 
@@ -204,7 +204,7 @@ One pinned image, `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0`: **Icarus 12, 
 
 - **Downloads by itself** on the first run that needs it, with progress in the Output panel. Two VS Code windows never download it twice, and **Cancel** stops the download.
 - **Checked before use:** every new image runs a smoke test (Icarus, Verilator, UVM, Yosys, SymbiYosys, GHDL, cocotb). If the test fails, the image is not used and the last working one is kept.
-- **Updates:** once a day it looks for a newer compatible tag; **10xEngineers EDA: Update Simulation Tools** does it now. Turn off with `tenxDebug.toolchain.autoUpdate`.
+- **Updates:** once a day it looks for a newer compatible tag; **10x EDA: Update Simulation Tools** does it now. Turn off with `tenxDebug.toolchain.autoUpdate`.
 - **Your files stay where they are:** the project folder is mounted at the same path, so logs, waveforms, `+args`, seeds and paths with spaces all work.
 - **Modes** (`tenxDebug.toolchain.mode`): `auto` (default; installed tools first, Docker fills the gaps), `container` (always Docker), `local` (never Docker).
 - Every run logs the image tag and tool versions; the status bar shows them too. **Open Terminal in Container** gives a shell with all the tools.
@@ -359,12 +359,12 @@ When a run fails, it reports the **failing stage**, the **simulator's own messag
 - **License and tool errors are shown as *errored*, never as test failures.**
 - **Formal (SymbiYosys)**: list your `"formal"` entries in `dvflow.json`.
   - The verdict is kept as SymbiYosys reports it: *pass*, *counterexample found*, *engine could not decide*, *timeout* or *error*. It appears in the item description, in a filterable `verdict:*` tag, and in the message.
-  - Only a real counterexample offers **Open Counterexample in 10xEngineers EDA**, which opens the VCD in the waveform viewer beside the failing property.
+  - Only a real counterexample offers **Open Counterexample in 10x EDA**, which opens the VCD in the waveform viewer beside the failing property.
   - If the trace was recorded on another machine and isn't present here, it says so instead of opening an empty view.
 - The **`dvflow` task type** runs `dvflow regress --ci` / `doctor` / `retry` in a terminal. `tb.sv:128:7` locations and SymbiYosys "Writing trace to VCD file" lines are clickable.
 
 ## 1. Waveform viewer + FSM debug
-**Open any `.vcd` file** to view it as a waveform. You can double-click it in the Explorer, or use the **Waveforms** view in the 10xEngineers EDA sidebar.
+**Open any `.vcd` file** to view it as a waveform. You can double-click it in the Explorer, or use the **Waveforms** view in the 10x EDA sidebar.
 
 **`.fst`, `.lxt`, `.lxt2` and `.ghw` also open.** They are converted to VCD on the fly with GTKWave's `fst2vcd` / `lxt2vcd`, which must be on PATH: install GTKWave on Windows, or `sudo apt install gtkwave` on Ubuntu. GHW has no standard converter. Either dump `--vcd`/`--fst` from GHDL, or set your own command in `tenxDebug.wave.converters`. If a converter is missing, you get a message explaining how to fix it.
 
@@ -405,7 +405,7 @@ When a run fails, it reports the **failing stage**, the **simulator's own messag
   
   Changes apply to open viewers immediately.
 
-- **State signals are decoded automatically.** 10xEngineers EDA reads the state machines in your RTL, so `state` shows `MAIN_GREEN`, `ALL_RED`, … with one colour per state.
+- **State signals are decoded automatically.** 10x EDA reads the state machines in your RTL, so `state` shows `MAIN_GREEN`, `ALL_RED`, … with one colour per state.
 - The **◆ FSM** panel draws the state diagram and highlights the state at the cursor. It also shows **FSM coverage for this simulation**:
   - states visited and transitions taken
   - states never visited
@@ -422,7 +422,7 @@ When a run fails, it reports the **failing stage**, the **simulator's own messag
 
 ### WaveDrom timing diagrams → SystemVerilog assertions
 Open a `.wavedrom` / `.wdjson` file, or any JSON with a `"signal"` array; JSON5 with comments and unquoted keys also works. Click **▶ WaveDrom preview + SVA**.
-- The diagram is drawn by 10xEngineers EDA's own renderer: clocks, levels, data, X/Z, groups, and nodes with spline or sharp edges.
+- The diagram is drawn by 10x EDA's own renderer: clocks, levels, data, X/Z, groups, and nodes with spline or sharp edges.
 - **Assertions are generated from the `node` letters and `edge` arrows.** Each node becomes an event at its slot: 0→1 `$rose`, 1→0 `$fell`, X→data `!$isunknown`, data→data `$changed`, a level `s` / `!s`.
 - **The delay is the exact cycle distance between the nodes**, taking `period` and `phase` into account.
   - `a~>c`, `a->c`, `a-|>c` and `a|->c` produce `assert property (EV(a) |-> ##N EV(c))` plus a cover.
@@ -450,7 +450,7 @@ Linter output (slang / Verilator / Icarus) and the FSM checks appear in the Prob
 Waived findings are hidden. Expired waivers count again. *Lint: Open Waivers File* lets reviewers check them.
 
 ## 2. Coverage dashboard (code + functional)
-Run **10xEngineers EDA: Open Coverage Report**. It accepts:
+Run **10x EDA: Open Coverage Report**. It accepts:
 - a Questa **`.ucdb`**: `vcover report` runs for you, and selecting several UCDBs merges them
 - a `vcover report` text file
 - **LCOV** `.info`
@@ -519,14 +519,14 @@ Describe the regression in `regression.json`. It is schema-validated, so you get
   "jobs": [ { "name": "alu8", "dir": "verif/alu8",
               "tests": [ { "name": "alu8_closure_test", "seeds": 2 }, { "name": "alu8_random_test", "seeds": 3 } ] } ] }
 ```
-Then run **10xEngineers EDA: Run Regression**:
+Then run **10x EDA: Run Regression**:
 - Each job is compiled once.
 - Every test × seed runs in its own folder: `regression_runs/<timestamp>/<job>/<test>/seed_<n>/` with `transcript.log`, `cov.ucdb` and `waves.vcd`.
 - PASS/FAIL is read from the UVM report (UVM_ERROR, UVM_FATAL, TEST PASSED).
 - The UCDBs are merged (`vcover merge`) and the dashboard opens with the **Regression** and **Testplan** tabs filled in.
 
 ## 5. UVM environment generator
-Run **10xEngineers EDA: Generate UVM Environment (from DUT)**, or right-click an RTL file. It's a 6-step wizard:
+Run **10x EDA: Generate UVM Environment (from DUT)**, or right-click an RTL file. It's a 6-step wizard:
 1. Choose the DUT. Its ports and parameters are parsed (ANSI and non-ANSI), and the **clock, the reset and its polarity, and valid/ready handshakes are detected**.
 2. Choose the prefix.
 3. Choose **Active** or **Passive** (switchable at run time with `+PASSIVE`).
@@ -622,17 +622,17 @@ The extension ships an MCP server, so Claude Code, Cursor, Copilot and other age
 - `uvm_lint`
 - `generate_uvm_env`
 
-VS Code 1.101+ registers it automatically. For other clients, run **10xEngineers EDA: Copy MCP Server Config** and paste the result into `.mcp.json` or `~/.cursor/mcp.json`. The server runs on the editor's own runtime, so no Node.js install is needed.
+VS Code 1.101+ registers it automatically. For other clients, run **10x EDA: Copy MCP Server Config** and paste the result into `.mcp.json` or `~/.cursor/mcp.json`. The server runs on the editor's own runtime, so no Node.js install is needed.
 
 ## 10. Questa setup (Windows / Ubuntu)
-10xEngineers EDA finds Questa or ModelSim automatically. It looks in PATH, `QUESTA_HOME`, `C:\questasim64_*`, Intel `questa_fse`, `/opt/questasim*`, `~/intelFPGA*` and similar locations. You can also set it yourself with **10xEngineers EDA: Configure Questa / ModelSim Path**, which writes `tenxDebug.questa.path`. Examples:
+10x EDA finds Questa or ModelSim automatically. It looks in PATH, `QUESTA_HOME`, `C:\questasim64_*`, Intel `questa_fse`, `/opt/questasim*`, `~/intelFPGA*` and similar locations. You can also set it yourself with **10x EDA: Configure Questa / ModelSim Path**, which writes `tenxDebug.questa.path`. Examples:
 - `C:\questasim64_2024.1\win64`
 - `/opt/questasim/linux_x86_64`
 
-Simulation needs a valid Questa license. If the license variable was set with quotes, 10xEngineers EDA strips them when it launches `vsim`.
+Simulation needs a valid Questa license. If the license variable was set with quotes, 10x EDA strips them when it launches `vsim`.
 
 ## 11. Commands
-All commands are under **10xEngineers EDA** in the Command Palette (`Ctrl+Shift+P`). The **DV Hub** (activity bar) is the preferred daily surface; Explorer context menus are grouped as Start / Run / Review / Prove.
+All commands are under **10x EDA** in the Command Palette (`Ctrl+Shift+P`). The **DV Hub** (activity bar) is the preferred daily surface; Explorer context menus are grouped as Start / Run / Review / Prove.
 
 | Area | Commands | Shortcut |
 |---|---|---|

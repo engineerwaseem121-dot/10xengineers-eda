@@ -37,7 +37,7 @@ const UVM_MACRO_DOC = {
 function register(context, h) {
   const { cfg, revealLine } = h;
   const sub = d => context.subscriptions.push(d);
-  const out = vscode.window.createOutputChannel('10xEngineers EDA UVM');
+  const out = vscode.window.createOutputChannel('10x EDA UVM');
   sub(out);
 
   /* ================================================================ workspace index */

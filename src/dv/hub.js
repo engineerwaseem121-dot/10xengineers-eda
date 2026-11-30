@@ -220,7 +220,7 @@ async function runWizard(context) {
     { label: 'DV engineer — new RTL', description: 'Select DUT → generate testbenches → regress', role: 'engineer', detail: 'Open your .sv file first for the fastest path' },
     { label: 'Existing UVM / DV repo', description: 'Attach tools around an existing project', role: 'existing', detail: 'Check tools, open waveforms, coverage and hierarchy' },
     { label: 'Browse the design library', description: '106 proven designs with specs', role: 'library', detail: 'Gates through AXI — ready to run' }
-  ], { title: '10xEngineers EDA — how do you want to start?', ignoreFocusOut: true, placeHolder: 'Choose a start path (you can change this later from DV Hub)' });
+  ], { title: '10x EDA — how do you want to start?', ignoreFocusOut: true, placeHolder: 'Choose a start path (you can change this later from DV Hub)' });
   if (!pick) return;
   await context.globalState.update(ROLE_KEY, pick.role);
   await context.globalState.update(WIZARD_KEY, true);
@@ -261,7 +261,7 @@ function register(context) {
     const projects = await findProjects();
     if (projects.length) { await context.globalState.update(WIZARD_KEY, true); return; }
     const a = await vscode.window.showInformationMessage(
-      'Welcome to 10xEngineers EDA. Choose a start path to keep the sidebar focused on what you need.',
+      'Welcome to 10x EDA. Choose a start path to keep the sidebar focused on what you need.',
       'Choose start path', 'Skip'
     );
     if (a === 'Choose start path') await runWizard(context);
