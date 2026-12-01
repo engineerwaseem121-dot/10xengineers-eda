@@ -62,8 +62,8 @@ function plannedFiles(root, cfg, opts) {
     const tbFiles = [`tb_${cfg.dut.top}.sv`].concat(cfg.options.assertions ? [`sva_${cfg.dut.top}.sv`] : []);
     add(`${dir}/tb.f`, flist.tbText(tbFiles, ['.']));
     add(`${dir}/sim/Makefile`, flist.svMakefile(cfg.dut.top));
-    add(`${dir}/sim/out/.gitkeep`, '');
-    add(`${dir}/README.md`, `# SystemVerilog testbench: ${cfg.dut.top}\n\nSelf-checking testbench. RTL is listed in \`design/design.f\`. This folder's files are listed in \`tb.f\`.\n\n\`\`\`\ncd tb_sv/sim\nmake\nmake SIM=verilator\n\`\`\`\n`);
+    for (const [rel, text] of Object.entries(flist.outKeeps())) add(`${dir}/sim/${rel}`, text);
+    add(`${dir}/README.md`, `# SystemVerilog testbench: ${cfg.dut.top}\n\nSelf-checking testbench. RTL is listed in \`design/design.f\`. This folder's files are listed in \`tb.f\`.\n\nBuild output is \`sim/out/<simulator>/\` (\`build\`, \`waves\`, \`reports\`, \`coverage\`).\n\n\`\`\`\ncd tb_sv/sim\nmake\nmake SIM=verilator\nmake run\n\`\`\`\n`);
   }
   if ((mode === 'uvm' || mode === 'both' || mode === 'all') && !svOnly) {
     const uvmgen = require('../uvmgen');

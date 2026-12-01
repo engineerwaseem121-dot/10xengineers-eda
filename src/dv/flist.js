@@ -4,7 +4,7 @@
  *
  *   design/design.f     RTL. One path per line, relative to design/. Add a file here.
  *   <tb>/tb.f           that testbench only. Paths relative to the testbench folder.
- *   <tb>/sim/Makefile   builds that testbench. Output goes to <tb>/sim/out/.
+ *   <tb>/sim/Makefile   builds that testbench into <tb>/sim/out/<simulator>/{build,waves,reports,coverage}.
  *
  * A file that sits in the project root is treated as design/<file>. The write step moves it.
  * Makefiles read design.f and tb.f directly. There is no read_design.py and no per-testbench design.f.
@@ -76,6 +76,82 @@ function projectDesign(cfg) {
   return designText(files.map(relToDesign), incRel);
 }
 
+const OUT_PARTS = ['build', 'waves', 'reports', 'coverage'];
+
+/** Empty out/<simulator>/{build,waves,reports,coverage} so the tree exists before the first run. */
+function outKeeps(sims) {
+  const files = {};
+  for (const s of sims || ['icarus', 'verilator']) {
+    for (const p of OUT_PARTS) files[`out/${s}/${p}/.gitkeep`] = '';
+  }
+  return files;
+}
+
+/**
+ * Makefile fragment. SIM is set by the caller (SIM ?= icarus) before this text.
+ * Each simulator gets its own tree, so switching SIM does not overwrite the other build.
+ */
+function outLayout() {
+  return [
+    '# One folder per simulator, so a Verilator build does not overwrite Icarus.',
+    '#   out/<simulator>/build      objects and the simulator binary',
+    '#   out/<simulator>/waves      waveforms',
+    '#   out/<simulator>/reports    functional coverage, cocotb results, text reports',
+    '#   out/<simulator>/coverage   line / branch / toggle data',
+    'OUT := out/$(SIM)',
+    'SIM_BUILD := $(OUT)/build',
+    '$(shell mkdir -p $(OUT)/build $(OUT)/waves $(OUT)/reports $(OUT)/coverage)',
+    'export DVFLOW_COV_YAML ?= $(CURDIR)/$(OUT)/reports/functional_coverage.yml',
+    'export COCOTB_RESULTS_FILE ?= $(CURDIR)/$(OUT)/reports/results.xml',
+    ''
+  ].join('\n');
+}
+
+/** After cocotb's Makefile.sim: keep "make" as the run, then move stray dumps into OUT. */
+function simTail() {
+  return [
+    '',
+    '# "make" still runs the test, then files left next to the Makefile are moved apart.',
+    '.PHONY: collect-out dvflow',
+    'collect-out:',
+    '\t@mkdir -p $(OUT)/build $(OUT)/waves $(OUT)/reports $(OUT)/coverage',
+    '\t@if [ -f $(OUT)/build/results.xml ]; then mv -f $(OUT)/build/results.xml $(OUT)/reports/; fi',
+    '\t@for f in dump.vcd dump.fst waves.vcd waves.fst coverage.dat functional_coverage.yml results.xml transcript; do \\',
+    '\t  if [ -f $$f ]; then \\',
+    '\t    case $$f in \\',
+    '\t      coverage.dat) mv -f $$f $(OUT)/coverage/ ;; \\',
+    '\t      functional_coverage.yml|results.xml|transcript) mv -f $$f $(OUT)/reports/ ;; \\',
+    '\t      *) mv -f $$f $(OUT)/waves/ ;; \\',
+    '\t    esac; \\',
+    '\t  fi; \\',
+    '\tdone',
+    'dvflow: sim collect-out',
+    '.DEFAULT_GOAL := dvflow',
+    ''
+  ].join('\n');
+}
+
+/** Verilator code-coverage file written by a cocotb/pyuvm make, old mixed locations included. */
+function findCoverageDat(dir, simId) {
+  const sim = simId || 'verilator';
+  const cands = [
+    path.join(dir, 'out', sim, 'coverage', 'coverage.dat'),
+    path.join(dir, 'out', sim, 'build', 'coverage.dat'),
+    path.join(dir, 'coverage.dat'),
+    path.join(dir, 'out', 'coverage.dat'),
+    path.join(dir, 'sim_build', 'coverage.dat')
+  ];
+  return cands.find(f => fs.existsSync(f)) || null;
+}
+
+/** Drop one simulator's objects so the next build picks up --coverage. Other simulators stay. */
+function resetSimBuild(dir, simId) {
+  for (const sub of ['sim_build', path.join('out', simId, 'build')]) {
+    try { fs.rmSync(path.join(dir, sub), { recursive: true, force: true }); } catch (e) { /* rebuild */ }
+  }
+  try { fs.rmSync(path.join(dir, 'out', simId, 'coverage', 'coverage.dat'), { force: true }); } catch (e) { /* none yet */ }
+}
+
 function tbText(files, incdirs) {
   const lines = [HEADER_TB];
   for (const d of incdirs || []) if (d) lines.push('+incdir+' + norm(d));
@@ -97,9 +173,8 @@ COMPILE_ARGS += $(patsubst +incdir+%,-I../%,$(filter +incdir+%,$(call _lines,$(T
     : `# tb.f lists the Python files. They are imported, not compiled as Verilog.
 export PYTHONPATH := $(CURDIR)/..:$(CURDIR)/../components:$(CURDIR)/../sequences:$(CURDIR)/../tests$(if $(PYTHONPATH),:$(PYTHONPATH),)
 `;
-  return `# RTL is listed in design/design.f (paths relative to design/). Add a design file there, not in this Makefile.
-# This testbench's files are listed in ../tb.f. Build products go in out/.
-SIM_BUILD := out
+  return `${outLayout()}# RTL is listed in design/design.f (paths relative to design/). Add a design file there, not in this Makefile.
+# This testbench's files are listed in ../tb.f.
 DESIGN_F := ../../design/design.f
 TB_F := ../tb.f
 _lines = $(shell sed -e 's/\\#.*//' -e 's://.*::' -e '/^[[:space:]]*$$/d' $(1))
@@ -115,18 +190,22 @@ SIM ?= icarus
 TOP ?= ${top}
 TB ?= tb_${top}
 ${makeSources({ verilogTb: true })}
-.PHONY: all clean
+.PHONY: all run clean
 
 ifeq ($(SIM),verilator)
-all: out/sim
-out/sim:
-	mkdir -p out
-	verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module $(TB) -Mdir out -o sim $(COMPILE_ARGS) $(VERILOG_SOURCES)
+all: $(OUT)/build/sim
+$(OUT)/build/sim:
+	mkdir -p $(OUT)/build $(OUT)/waves $(OUT)/reports $(OUT)/coverage
+	verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module $(TB) -Mdir $(OUT)/build -o sim $(COMPILE_ARGS) $(VERILOG_SOURCES)
+run: all
+	cd $(OUT)/waves && $(CURDIR)/$(OUT)/build/sim
 else
-all: out/sim.vvp
-out/sim.vvp:
-	mkdir -p out
-	iverilog -g2012 -o out/sim.vvp -s $(TB) $(COMPILE_ARGS) $(VERILOG_SOURCES)
+all: $(OUT)/build/sim.vvp
+$(OUT)/build/sim.vvp:
+	mkdir -p $(OUT)/build $(OUT)/waves $(OUT)/reports $(OUT)/coverage
+	iverilog -g2012 -o $(OUT)/build/sim.vvp -s $(TB) $(COMPILE_ARGS) $(VERILOG_SOURCES)
+run: all
+	cd $(OUT)/waves && vvp $(CURDIR)/$(OUT)/build/sim.vvp
 endif
 
 clean:
@@ -203,5 +282,6 @@ function relocateRootRtl(root) {
 
 module.exports = {
   DESIGN_DIR, parse, designText, projectDesign, tbText, makeSources, svMakefile,
+  outKeeps, outLayout, simTail, findCoverageDat, resetSimBuild,
   settleFile, settleFiles, relToDesign, sourcesText, readProject, relocateRootRtl
 };

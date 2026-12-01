@@ -642,9 +642,13 @@ for {set _i 0} {$_i < 4} {incr _i} {
   if {[file exists [file join $ROOT design design.f]]} { break }
   set ROOT [file dirname $ROOT]
 }
-set OUT [file join $HERE out]
-file mkdir $OUT
-# Build out/sources.f from design/design.f (paths relative to design/) and ../tb.f (paths relative to uvm/).
+if {[info exists env(SIM)] && $env(SIM) ne ""} { set SIMNAME $env(SIM) } else { set SIMNAME questa }
+set OUT [file join $HERE out $SIMNAME]
+set BUILD [file join $OUT build]
+set REPORTS [file join $OUT reports]
+set WAVES [file join $OUT waves]
+file mkdir $BUILD $REPORTS $WAVES [file join $OUT coverage]
+# Build out/<simulator>/build/sources.f from design/design.f and ../tb.f.
 proc _append {fh base listfile} {
   if {![file exists $listfile]} { return }
   set fhIn [open $listfile r]
@@ -662,24 +666,25 @@ proc _append {fh base listfile} {
   }
   close $fhIn
 }
-set _src [open [file join $OUT sources.f] w]
+set _src [open [file join $BUILD sources.f] w]
 _append $_src [file join $ROOT design] [file join $ROOT design design.f]
 _append $_src $UVMDIR [file join $UVMDIR tb.f]
 close $_src
-if {[info exists env(WORKLIB)]} { set WORK $env(WORKLIB) } else { set WORK [file join $OUT work] }
+if {[info exists env(WORKLIB)]} { set WORK $env(WORKLIB) } else { set WORK [file join $BUILD work] }
 
 if {![info exists env(NOCOMPILE)]} {
   set CWD [pwd]
   cd $HERE
   if {[file exists $WORK]} { vdel -lib $WORK -all }
   vlib $WORK
-  eval vlog -sv -timescale 1ns/1ps +acc=npr -cover bcesft $UVMINC -work $WORK -f [file join $OUT sources.f]
+  eval vlog -sv -timescale 1ns/1ps +acc=npr -cover bcesft $UVMINC -work $WORK -f [file join $BUILD sources.f]
   cd $CWD
 }
 if {$MODE eq "compile"} { quit -f }
 vmap work $WORK
-if {[info exists env(UCDB)]} { set UCDB $env(UCDB) } else { set UCDB cov_\${TEST}_\${SEED}.ucdb }
-eval vsim -coverage -onfinish stop -sv_seed $SEED +UVM_TESTNAME=$TEST +UVM_VERBOSITY=UVM_MEDIUM tb_top
+if {[info exists env(UCDB)]} { set UCDB $env(UCDB) } else { set UCDB [file join $REPORTS cov_\${TEST}_\${SEED}.ucdb] }
+cd $WAVES
+eval vsim -lib $WORK -coverage -onfinish stop -l [file join $REPORTS transcript] -sv_seed $SEED +UVM_TESTNAME=$TEST +UVM_VERBOSITY=UVM_MEDIUM tb_top
 coverage save -onexit $UCDB
 if {$MODE eq "gui"} {
   add wave -r /tb_top/*
@@ -690,23 +695,29 @@ if {$MODE eq "gui"} {
 }
 `;
     files['Makefile'] = `# Linux / WSL / Git-Bash helper.  make sim TEST=${n}_closure_test
+# Output: out/<simulator>/build, out/<simulator>/waves, out/<simulator>/reports
 QUESTA_HOME ?=
 VSIM   = $(if $(QUESTA_HOME),$(QUESTA_HOME)/,)vsim
 VCOVER = $(if $(QUESTA_HOME),$(QUESTA_HOME)/,)vcover
+SIM   ?= questa
+export SIM
 TEST  ?= ${n}_random_test
 SEED  ?= random
+REPORTS := out/$(SIM)/reports
 
 sim:
+\tmkdir -p $(REPORTS) out/$(SIM)/build out/$(SIM)/waves out/$(SIM)/coverage
 \tSEED=$(SEED) $(VSIM) -c -do "do run.do $(TEST)"
-\t$(VCOVER) report -details -output coverage_$(TEST).txt cov_$(TEST)_$(SEED).ucdb
+\t$(VCOVER) report -details -output $(REPORTS)/coverage_$(TEST).txt $(REPORTS)/cov_$(TEST)_$(SEED).ucdb
 
 gui:
 \t$(VSIM) -do "do run.do $(TEST) gui"
 
 regress:
+\tmkdir -p $(REPORTS)
 \tfor t in ${n}_random_test ${n}_closure_test; do SEED=$(SEED) $(VSIM) -c -do "do run.do $$t"; done
-\t$(VCOVER) merge merged.ucdb cov_*.ucdb
-\t$(VCOVER) report -details -output coverage_merged.txt merged.ucdb
+\t$(VCOVER) merge $(REPORTS)/merged.ucdb $(REPORTS)/cov_*.ucdb
+\t$(VCOVER) report -details -output $(REPORTS)/coverage_merged.txt $(REPORTS)/merged.ucdb
 
 clean:
 \trm -rf out transcript *.wlf *.ucdb *.vcd coverage_*.txt modelsim.ini
@@ -719,10 +730,11 @@ set -e
 cd "$(dirname "$0")"
 TEST=\${1:-${n}_random_test}
 export SEED=\${2:-random}
+export SIM=\${SIM:-questa}
 BIN=\${QUESTA_HOME:+$QUESTA_HOME/}
 "\${BIN}vsim" -c -do "do run.do $TEST"
-"\${BIN}vcover" report -details -output "coverage_$TEST.txt" "cov_\${TEST}_\${SEED}.ucdb"
-echo "Coverage report: coverage_$TEST.txt  (open it with '10xEngineers EDA: Open Coverage Report')"
+"\${BIN}vcover" report -details -output "out/$SIM/reports/coverage_$TEST.txt" "out/$SIM/reports/cov_\${TEST}_\${SEED}.ucdb"
+echo "Coverage report: out/$SIM/reports/coverage_$TEST.txt  (open it with '10xEngineers EDA: Open Coverage Report')"
 `;
     files['run.bat'] = `@echo off
 rem usage: run.bat [test] [seed]     (set QUESTA_HOME to the Questa win64 dir if vsim is not on PATH)
@@ -731,11 +743,12 @@ set TEST=%1
 if "%TEST%"=="" set TEST=${n}_random_test
 set SEED=%2
 if "%SEED%"=="" set SEED=random
+if "%SIM%"=="" set SIM=questa
 set BIN=
 if not "%QUESTA_HOME%"=="" set BIN=%QUESTA_HOME%\\
 "%BIN%vsim" -c -do "do run.do %TEST%"
-"%BIN%vcover" report -details -output coverage_%TEST%.txt cov_%TEST%_%SEED%.ucdb
-echo Coverage report: coverage_%TEST%.txt
+"%BIN%vcover" report -details -output out\\%SIM%\\reports\\coverage_%TEST%.txt out\\%SIM%\\reports\\cov_%TEST%_%SEED%.ucdb
+echo Coverage report: out\\%SIM%\\reports\\coverage_%TEST%.txt
 `;
   }
 
@@ -755,7 +768,7 @@ ${f.assertions && dutName ? `| ${at('components', '')}${n}_assertions.sv | SVA b
 ${f.scoreboard ? `| ${at('components', '')}${n}_scoreboard.sv | Scoreboard + reference model \`predict()\` |\n` : ''}${f.coverage ? `| ${at('components', '')}${n}_coverage.sv | Functional coverage (covergroups) |\n` : ''}| ${at('tests', '')}${n}_tests.sv | base / scenario / random / closure tests |
 | ${at('components', '')}${n}_pkg.sv | Package: includes all of the above |
 | tb.f | This testbench's file list. RTL is design/design.f, shared with the other testbenches |
-${f.questa ? `| ${at('sim', '')}Makefile, run.sh, run.bat, out/ | Same sim folder as pyuvm. run.do is the Questa script the Makefile calls |\n` : ''}
+${f.questa ? `| ${at('sim', '')}Makefile, run.sh, run.bat, out/<simulator>/ | build, waves, reports and coverage are separate. run.do is the Questa script |\n` : ''}
 ## Run
 - In VS Code: **10xEngineers EDA: Run Questa Simulation**. It compiles, runs, writes the UCDB, produces a report and opens the coverage dashboard.
 - CLI: \`vsim -c -do "do ${at('sim', '')}run.do ${n}_closure_test"\` then \`vcover report -details -output cov.txt cov_${n}_closure_test_<seed>.ucdb\`
@@ -765,7 +778,7 @@ ${f.questa ? `| ${at('sim', '')}Makefile, run.sh, run.bat, out/ | Same sim folde
   if (!flat) {
     let L; try { L = require('./dv/layout'); } catch (e) { L = require('./engine/layout'); }   // extension / vendored .dvflow copy
     for (const k of Object.keys(files)) { const sub = L.uvmSub(k, n); if (sub) { files[sub + '/' + k] = files[k]; delete files[k]; } }
-    files['sim/out/.gitkeep'] = '';
+    Object.assign(files, Object.fromEntries(Object.entries(flist.outKeeps(['questa', 'vcs', 'verilator'])).map(([rel, text]) => ['sim/' + rel, text])));
   }
   return { files, warnings, summary: { clk, rst, activeLow, inputs: inputs.map(p => p.name), outputs: outputs.map(p => p.name), handshake: hasHandshake } };
 }

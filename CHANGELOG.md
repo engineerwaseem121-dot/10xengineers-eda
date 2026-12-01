@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.5
+- **Simulator output is split.** `sim/out/` is no longer one shared folder. Each simulator writes `out/<simulator>/build` (objects and the binary), `waves`, `reports` (functional coverage, cocotb results, text reports) and `coverage` (line/branch/toggle data). Icarus and Verilator no longer overwrite each other.
+
 ## 0.27.4
 - **VS Code only.** The README, generated text and MCP instructions no longer mention Cursor.
 

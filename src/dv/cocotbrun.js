@@ -70,7 +70,7 @@ async function run(root, cfg, o) {
   const codeWanted = covModes.code;
   const doCode = codeWanted && simId === 'verilator';
   if (codeWanted && !doCode) log(`# code coverage needs Verilator (SIM=verilator); '${simId}' can run functional coverage only`);
-  if (doCode) { for (const sub of ['sim_build', 'out']) { try { fs.rmSync(path.join(dir, sub), { recursive: true, force: true }); } catch (e) { /* force a rebuild with --coverage */ } } }
+  if (doCode) require('./flist').resetSimBuild(dir, simId);
   const all = listTests(root, cfg);
   const tests = o.tests && o.tests.length ? o.tests : all;
   const seeds = (o.seeds && o.seeds.length ? o.seeds : [1]).map(Number);
@@ -97,8 +97,8 @@ async function run(root, cfg, o) {
     const shown = `make -C ${dirName} SIM=${simId}${doCode ? ' DVFLOW_COVERAGE=1' : ''} COCOTB_TEST_FILTER='.${t}$' COCOTB_RANDOM_SEED=${seed}`;
     if (!commands.length) commands.push(shown);
     const r = await runner.runProc(c, lf, (o.timeoutS || 600) * 1000, o.token, w.mode === 'local' ? Object.assign({}, process.env, envv) : null, simId);
-    if (doCode) { // Verilator writes coverage.dat next to the run; keep one per test × seed for merging
-      const cand = [path.join(dir, 'coverage.dat'), path.join(dir, 'out', 'coverage.dat'), path.join(dir, 'sim_build', 'coverage.dat')].find(f => fs.existsSync(f));
+    if (doCode) { // Verilator writes coverage.dat under out/<sim>/coverage; keep one per test × seed
+      const cand = require('./flist').findCoverageDat(dir, simId);
       if (cand) { try { fs.renameSync(cand, path.join(rd, 'coverage.dat')); } catch (e) { try { fs.copyFileSync(cand, path.join(rd, 'coverage.dat')); fs.rmSync(cand, { force: true }); } catch (e2) { /* keep going */ } } }
     }
     const text = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8') : '';

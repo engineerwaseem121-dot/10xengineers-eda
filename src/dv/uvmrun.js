@@ -116,9 +116,10 @@ async function run(root, cfg, o) {
   let compileCwd = uvmDir, list = 'files.f';
   if (fs.existsSync(designF) && fs.existsSync(tbF)) {
     compileCwd = path.join(uvmDir, 'sim');
-    fs.mkdirSync(path.join(compileCwd, 'out'), { recursive: true });
-    fs.writeFileSync(path.join(compileCwd, 'out', 'sources.f'), require('./flist').sourcesText(root, uvmName, compileCwd));
-    list = 'out/sources.f';
+    const buildRel = path.join('out', simId, 'build');
+    fs.mkdirSync(path.join(compileCwd, buildRel), { recursive: true });
+    fs.writeFileSync(path.join(compileCwd, buildRel, 'sources.f'), require('./flist').sourcesText(root, uvmName, compileCwd));
+    list = `out/${simId}/build/sources.f`;
   } else if (!fs.existsSync(path.join(uvmDir, 'files.f'))) {
     throw Object.assign(new Error(`${uvmName}/tb.f not found — generate the testbench in "UVM" or "Both" mode first.`), { exitCode: 3 });
   }

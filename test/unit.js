@@ -435,10 +435,11 @@ t('UVM files go to components / sequences / tests / sim (tb_top at the root)', (
 t('generated UVM environment uses components, tb.f and sim/', () => {
   const g = R('src/uvmgen.js').generate({ name: 'c', active: true, features: { questa: true, coverage: true, scoreboard: true }, dut: { name: 'c', ports: [port('clk', 'input', 1), port('rst_n', 'input', 1), port('d', 'input', 4), port('q', 'output', 4)] } });
   const k = Object.keys(g.files);
-  ['tb_top.sv', 'components/c_if.sv', 'components/c_driver.sv', 'sequences/c_sequences.sv', 'components/c_env.sv', 'tests/c_tests.sv', 'sim/run.do', 'sim/run.sh', 'sim/run.bat', 'sim/Makefile', 'sim/out/.gitkeep', 'components/c_pkg.sv', 'tb.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
+  ['tb_top.sv', 'components/c_if.sv', 'components/c_driver.sv', 'sequences/c_sequences.sv', 'components/c_env.sv', 'tests/c_tests.sv', 'sim/run.do', 'sim/run.sh', 'sim/run.bat', 'sim/Makefile', 'sim/out/questa/build/.gitkeep', 'sim/out/questa/reports/.gitkeep', 'sim/out/verilator/waves/.gitkeep', 'components/c_pkg.sv', 'tb.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
   assert.ok(!k.includes('design.f') && !k.includes('files.f'));
   assert.ok(/\+incdir\+components/.test(g.files['tb.f']) && /^tb_top\.sv$/m.test(g.files['tb.f']));
   assert.ok(/design\/design\.f/.test(g.files['sim/run.do']));
+  assert.ok(/out \$SIMNAME/.test(g.files['sim/run.do']) && /file join \$REPORTS/.test(g.files['sim/run.do']));
   const flat = Object.keys(R('src/uvmgen.js').generate({ name: 'c', active: true, layout: 'flat', dut: { name: 'c', ports: [port('clk', 'input', 1), port('q', 'output', 4)] } }).files);
   assert.ok(flat.includes('c_driver.sv') && flat.includes('tb_top.sv'));
 });
@@ -478,10 +479,11 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
   const cfg = { template: 'adder', dut: { top: 'adder', files: ['adder.sv'], incdirs: [], params: {} }, behavior: {}, clock: { name: 'clk', edge: 'posedge', period_ns: 10 }, reset: { name: '' }, ports: { cin: 'cin', a: 'a', b: 'b', sum: 'sum', cout: 'cout' }, options: { random_iterations: 20 }, tests: ['smoke', 'random'] };
   const g = R('src/dv/pyuvmgen.js').generate(d, cfg);
   const k = Object.keys(g.files);
-  ['pyuvm/tb_top.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/tb.f', 'pyuvm/sim/Makefile', 'pyuvm/sim/out/.gitkeep', 'pyuvm/sim/run.sh', 'pyuvm/sim/run.bat'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
+  ['pyuvm/tb_top.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/tb.f', 'pyuvm/sim/Makefile', 'pyuvm/sim/out/icarus/reports/.gitkeep', 'pyuvm/sim/out/verilator/build/.gitkeep', 'pyuvm/sim/run.sh', 'pyuvm/sim/run.bat'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
   assert.ok(!k.includes('pyuvm/design.f') && !k.includes('pyuvm/files.f') && !k.includes('pyuvm/test_adder.py'));
   assert.ok(/design\/design\.f/.test(g.files['pyuvm/sim/Makefile']) && !/read_design\.py/.test(g.files['pyuvm/sim/Makefile']));
-  assert.ok(/SIM_BUILD := out/.test(g.files['pyuvm/sim/Makefile']));
+  assert.ok(/SIM_BUILD := \$\(OUT\)\/build/.test(g.files['pyuvm/sim/Makefile']) && /OUT := out\/\$\(SIM\)/.test(g.files['pyuvm/sim/Makefile']));
+  assert.ok(/collect-out/.test(g.files['pyuvm/sim/Makefile']) && /functional_coverage\.yml/.test(g.files['pyuvm/sim/Makefile']));
   assert.ok(/COCOTB_TEST_MODULES = adder_tests/.test(g.files['pyuvm/sim/Makefile']));
   assert.ok(/type\(_obj\)\.__name__ == "Test"/.test(g.files['pyuvm/tb_top.py']));
   assert.ok(/^tb_top\.py$/m.test(g.files['pyuvm/tb.f']));
@@ -498,7 +500,7 @@ t('design/design.f is the one RTL list; a root file is recorded inside design/',
   assert.deepStrictEqual(F.parse(text), { incdirs: ['.'], files: ['a.sv', 'b.sv'] });
   const elsewhere = F.projectDesign({ dut: { files: ['rtl/c.sv'], incdirs: [] } });
   assert.deepStrictEqual(F.parse(elsewhere), { incdirs: ['.', '../rtl'], files: ['../rtl/c.sv'] });
-  assert.ok(/SIM_BUILD := out/.test(F.svMakefile('fifo')) && /design\/design\.f/.test(F.svMakefile('fifo')));
+  assert.ok(/SIM_BUILD := \$\(OUT\)\/build/.test(F.svMakefile('fifo')) && /\$\(OUT\)\/build\/sim\.vvp/.test(F.svMakefile('fifo')) && /design\/design\.f/.test(F.svMakefile('fifo')));
   assert.ok(!/read_design/.test(F.makeSources()));
 });
 

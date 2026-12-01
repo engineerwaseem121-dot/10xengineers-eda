@@ -9,20 +9,20 @@
  *     testplan/              testplan.yaml (edited by you) + testplan.xlsx (results, rewritten by every run)
  *     tb_sv/                 self-checking SystemVerilog testbench  (legacy: simple_sv_tb/, tb/)
  *       tb_<top>.sv  tb.f  README.md
- *       sim/Makefile  sim/out/
+ *       sim/Makefile  sim/out/<simulator>/{build,waves,reports,coverage}
  *     uvm/                   UVM environment                        (legacy: uvm_tb/)
  *       tb_top.sv  tb.f  README.md
  *       components/          pkg, interface, cfg, seq_item, sequencer, driver, monitor, agent, env, scoreboard, coverage
  *       sequences/           <top>_sequences.sv
  *       tests/               <top>_tests.sv
- *       sim/                 Makefile, run.do, run.sh, run.bat, out/
+ *       sim/                 Makefile, run.do, run.sh, run.bat, out/<simulator>/{build,waves,reports,coverage}
  *     tb_cocotb/             cocotb (Python) testbench              (legacy: cocotb_simple_tb/, cocotb/)
  *       tb_<top>.py  tb.f  README.md
- *       sim/Makefile  sim/out/
+ *       sim/Makefile  sim/out/<simulator>/{build,waves,reports,coverage}
  *     pyuvm/                 pyuvm, same shape as uvm/              (legacy: pyuvm_tb/)
  *       tb_top.py  tb.f  README.md
  *       components/, sequences/, tests/
- *       sim/Makefile  sim/out/
+ *       sim/Makefile  sim/out/<simulator>/{build,waves,reports,coverage}
  *     runs/                  one folder per run
  *
  * Projects made by older versions (tb/, uvm/, cocotb/, simple_sv_tb/, uvm_tb/, cocotb_simple_tb/, pyuvm_tb/)
@@ -32,9 +32,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PLAN_DIR = 'testplan';
-// tb_top + tb.f live at the testbench root. Each testbench builds from sim/ into sim/out/.
+// tb_top + tb.f live at the testbench root. Each testbench builds from sim/ into sim/out/<simulator>/.
 const UVM_SUBDIRS = ['components', 'sequences', 'tests', 'sim'];
-/** pyuvm mirrors the UVM layout, including sim/Makefile and sim/out/. */
+/** pyuvm mirrors the UVM layout, including sim/Makefile and sim/out/<simulator>/. */
 const PYUVM_SUBDIRS = ['components', 'sequences', 'tests', 'sim'];
 
 /** Canonical (new) folder names written by Generate Testbench. */
