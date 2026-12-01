@@ -124,7 +124,7 @@ function writeFiles(files) {
     if (!f.changed) continue;
     mkdir(path.dirname(f.abs));
     fs.writeFileSync(f.abs, f.content);
-    if (f.mode) { try { fs.chmodSync(f.abs, f.mode); } catch (e) { /* windows */ } }
+    if (f.mode || /\/run\.sh$/.test(f.path.replace(/\\/g, '/'))) { try { fs.chmodSync(f.abs, f.mode || 0o755); } catch (e) { /* windows */ } }
   }
   const pkg = files.find(f => /^(uvm_tb|uvm)\/(?:components\/)?[^/]+_pkg\.sv$/.test(f.path));
   const top = files.top || (pkg ? path.basename(pkg.path).replace(/_pkg\.sv$/, '') : null);

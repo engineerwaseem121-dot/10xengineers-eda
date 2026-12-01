@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.3
+- **UVM and pyuvm use the same sim folder.** Both have `sim/Makefile`, `sim/run.sh`, `sim/run.bat` and `sim/out/`. UVM also keeps `sim/run.do`, which Questa launches.
+
 ## 0.27.2
 - **`sim/out/` is created with the testbench.** `tb_sv/`, `tb_cocotb/` and `pyuvm/` include `sim/out/` so the folder is there before the first run. UVM still writes its build output under `uvm/sim/out/` when the simulation is compiled.
 

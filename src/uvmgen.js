@@ -755,7 +755,7 @@ ${f.assertions && dutName ? `| ${at('components', '')}${n}_assertions.sv | SVA b
 ${f.scoreboard ? `| ${at('components', '')}${n}_scoreboard.sv | Scoreboard + reference model \`predict()\` |\n` : ''}${f.coverage ? `| ${at('components', '')}${n}_coverage.sv | Functional coverage (covergroups) |\n` : ''}| ${at('tests', '')}${n}_tests.sv | base / scenario / random / closure tests |
 | ${at('components', '')}${n}_pkg.sv | Package: includes all of the above |
 | tb.f | This testbench's file list. RTL is design/design.f, shared with the other testbenches |
-${f.questa ? `| ${at('sim', '')}Makefile / run.do / run.sh / run.bat | Run scripts. Build output is sim/out/ |\n` : ''}
+${f.questa ? `| ${at('sim', '')}Makefile, run.sh, run.bat, out/ | Same sim folder as pyuvm. run.do is the Questa script the Makefile calls |\n` : ''}
 ## Run
 - In VS Code / Cursor: **10xEngineers EDA: Run Questa Simulation**. It compiles, runs, writes the UCDB, produces a report and opens the coverage dashboard.
 - CLI: \`vsim -c -do "do ${at('sim', '')}run.do ${n}_closure_test"\` then \`vcover report -details -output cov.txt cov_${n}_closure_test_<seed>.ucdb\`
@@ -765,6 +765,7 @@ ${f.questa ? `| ${at('sim', '')}Makefile / run.do / run.sh / run.bat | Run scrip
   if (!flat) {
     let L; try { L = require('./dv/layout'); } catch (e) { L = require('./engine/layout'); }   // extension / vendored .dvflow copy
     for (const k of Object.keys(files)) { const sub = L.uvmSub(k, n); if (sub) { files[sub + '/' + k] = files[k]; delete files[k]; } }
+    files['sim/out/.gitkeep'] = '';
   }
   return { files, warnings, summary: { clk, rst, activeLow, inputs: inputs.map(p => p.name), outputs: outputs.map(p => p.name), handshake: hasHandshake } };
 }

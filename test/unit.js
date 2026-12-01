@@ -435,7 +435,7 @@ t('UVM files go to components / sequences / tests / sim (tb_top at the root)', (
 t('generated UVM environment uses components, tb.f and sim/', () => {
   const g = R('src/uvmgen.js').generate({ name: 'c', active: true, features: { questa: true, coverage: true, scoreboard: true }, dut: { name: 'c', ports: [port('clk', 'input', 1), port('rst_n', 'input', 1), port('d', 'input', 4), port('q', 'output', 4)] } });
   const k = Object.keys(g.files);
-  ['tb_top.sv', 'components/c_if.sv', 'components/c_driver.sv', 'sequences/c_sequences.sv', 'components/c_env.sv', 'tests/c_tests.sv', 'sim/run.do', 'sim/Makefile', 'components/c_pkg.sv', 'tb.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
+  ['tb_top.sv', 'components/c_if.sv', 'components/c_driver.sv', 'sequences/c_sequences.sv', 'components/c_env.sv', 'tests/c_tests.sv', 'sim/run.do', 'sim/run.sh', 'sim/run.bat', 'sim/Makefile', 'sim/out/.gitkeep', 'components/c_pkg.sv', 'tb.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
   assert.ok(!k.includes('design.f') && !k.includes('files.f'));
   assert.ok(/\+incdir\+components/.test(g.files['tb.f']) && /^tb_top\.sv$/m.test(g.files['tb.f']));
   assert.ok(/design\/design\.f/.test(g.files['sim/run.do']));
@@ -478,7 +478,7 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
   const cfg = { template: 'adder', dut: { top: 'adder', files: ['adder.sv'], incdirs: [], params: {} }, behavior: {}, clock: { name: 'clk', edge: 'posedge', period_ns: 10 }, reset: { name: '' }, ports: { cin: 'cin', a: 'a', b: 'b', sum: 'sum', cout: 'cout' }, options: { random_iterations: 20 }, tests: ['smoke', 'random'] };
   const g = R('src/dv/pyuvmgen.js').generate(d, cfg);
   const k = Object.keys(g.files);
-  ['pyuvm/tb_top.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/tb.f', 'pyuvm/sim/Makefile', 'pyuvm/sim/out/.gitkeep'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
+  ['pyuvm/tb_top.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/tb.f', 'pyuvm/sim/Makefile', 'pyuvm/sim/out/.gitkeep', 'pyuvm/sim/run.sh', 'pyuvm/sim/run.bat'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
   assert.ok(!k.includes('pyuvm/design.f') && !k.includes('pyuvm/files.f') && !k.includes('pyuvm/test_adder.py'));
   assert.ok(/design\/design\.f/.test(g.files['pyuvm/sim/Makefile']) && !/read_design\.py/.test(g.files['pyuvm/sim/Makefile']));
   assert.ok(/SIM_BUILD := out/.test(g.files['pyuvm/sim/Makefile']));
