@@ -8,5 +8,21 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "T (toggle) flip-flop with asynchronous active-low reset",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "r": 1
+    },
+    "reset": {
+      "r": "0"
+    },
+    "next": {
+      "r": "r ^ t"
+    },
+    "checks": {
+      "q": "r"
+    },
+    "source": "written from SPEC.md"
+  }
 }

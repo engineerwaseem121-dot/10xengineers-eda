@@ -8,5 +8,21 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "4-bit one-hot ring counter, reset value 0001",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "r": 4
+    },
+    "reset": {
+      "r": "4'b0001"
+    },
+    "next": {
+      "r": "{r[2:0], r[3]}"
+    },
+    "checks": {
+      "q": "r"
+    },
+    "source": "written from SPEC.md"
+  }
 }

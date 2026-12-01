@@ -8,5 +8,21 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "JK flip-flop with asynchronous active-low reset",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "r": 1
+    },
+    "reset": {
+      "r": "0"
+    },
+    "next": {
+      "r": "(j & ~r) | (~k & r)"
+    },
+    "checks": {
+      "q": "r"
+    },
+    "source": "written from SPEC.md"
+  }
 }

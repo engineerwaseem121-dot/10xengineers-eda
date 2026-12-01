@@ -8,5 +8,21 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "Gray-code counter (WIDTH=4) with enable",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "bin": 4
+    },
+    "reset": {
+      "bin": "0"
+    },
+    "next": {
+      "bin": "en ? bin + 1 : bin"
+    },
+    "checks": {
+      "gray": "bin ^ (bin >> 1)"
+    },
+    "source": "written from SPEC.md (WIDTH = 4 default)"
+  }
 }

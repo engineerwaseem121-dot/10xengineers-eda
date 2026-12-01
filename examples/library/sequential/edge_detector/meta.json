@@ -8,5 +8,28 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "Registered rising and falling edge detector with one-cycle pulses",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "sig_d": 1,
+      "r": 1,
+      "f": 1
+    },
+    "reset": {
+      "sig_d": "0",
+      "r": "0",
+      "f": "0"
+    },
+    "next": {
+      "sig_d": "sig",
+      "r": "sig & ~sig_d",
+      "f": "~sig & sig_d"
+    },
+    "checks": {
+      "rise": "r",
+      "fall": "f"
+    },
+    "source": "written from SPEC.md"
+  }
 }

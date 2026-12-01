@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+- **Sequential custom reference models.** A design described as *state + reset + next-state + output checks* now drives the same expression engine used for combinational blocks, so SystemVerilog, UVM, formal and cocotb reference models are all generated from one `behavior` spec (new `customSeqModel`). `expr` gained a variable-prefix option so state names resolve correctly in the generated models.
+- **Bus register-block identification.** APB / AXI4-Lite / Wishbone slaves (including timer-style peripherals) are now recognised as a *bus register block* and verified with bus transfers against the register map from the spec, instead of a generic counter/memory/pipeline model. Added a dedicated `bus_regs` template.
+- **Design library behaviour specs.** The library counters, sequential and protocol designs now carry a `behavior` block (state/reset/next/checks) written from each `SPEC.md`, so they exercise the new sequential and bus-register models.
+
 ## 0.23.0
 - **Renamed to "10x EDA".** Marketplace display name, command-palette category, views, walkthrough, tour, status bar, dashboards, Output channels and docs now all read **10x EDA** (extension ID and publisher are unchanged, so existing installs update in place).
 - **Better discoverability (SEO).** Added the **Education** category and many search keywords — SystemVerilog, UVM/pyUVM, ASIC, FPGA, VLSI, design/hardware verification, functional & code coverage, mutation testing, assertions/SVA, sign-off, AXI/AHB/APB/Wishbone, VCD/GTKWave waveform analysis, and more.

@@ -541,6 +541,8 @@ function custom(cfg, ports) {
   const b = cfg.behavior;
   // combinational with written checks: the expression engine gives SV, UVM, formal and cocotb from the same expressions
   if (!b.sequential && ET.checksWritten(cfg)) return ET.customExprModel(cfg, ports);
+  // clocked, described as state + reset + next-state + outputs: the same engine, with a state model
+  if (ET.stateWritten(cfg) && ET.checksWritten(cfg)) return ET.customSeqModel(cfg, ports);
   const clkRst = new Set([cfg.clock && cfg.clock.name, cfg.reset && cfg.reset.name].filter(Boolean));
   const inputs = ports.filter(p => p.dir === 'input' && !clkRst.has(p.name)).map(p => ({ name: p.name, width: p.width || 1 }));
   const checks = Object.entries(b.checks || {}).map(([name, exp]) => ({ name, exp }));
@@ -568,6 +570,7 @@ const TEMPLATES = {
   fifo: { label: 'Synchronous FIFO (full/empty/count, overflow/underflow)', build: fifo },
   memory: { label: 'Single-port memory / RAM (write, read-back, reset value)', build: memory },
   ...Object.fromEntries(Object.keys(ET.TEMPLATE_SPECS).map(k => [k, { label: ET.LABELS[k], build: (c, p) => ET.build(k, c, p), expr: true }])),
+  bus_regs: { label: 'Bus register block (APB / AXI4-Lite / Wishbone slave, register map from the spec)', build: (c, p) => require('./bustemplate').busRegs(c, p) },
   custom: { label: 'Custom (your reference model)', build: custom }
 };
 

@@ -280,6 +280,81 @@ function customExprModel(cfg, ports) {
   return exprModel(cfg, ports, { checks, bins: b.bins_expr || [], reqText: b.spec || undefined, note: 'custom (behavior.checks)' }, 'CUS');
 }
 const checksWritten = cfg => { const c = (cfg.behavior && cfg.behavior.checks) || {}; const v = Object.values(c); return v.length > 0 && !v.some(x => /\/\*\s*expected/.test(String(x))); };
+/** clocked design described as state + reset + next-state + outputs (dvflow.json → behavior.state / reset / next / checks) */
+const stateWritten = cfg => { const b = cfg.behavior || {}; return !!(b.sequential && b.state && Object.keys(b.state).length && b.next && Object.keys(b.next).length); };
+
+/*
+ * Clocked expression model. On every active clock edge:
+ *   1. every next-state expression is evaluated from the current state and the inputs (all at once, like hardware)
+ *   2. the state takes those values
+ *   3. every output expression is evaluated from the new state and the inputs
+ * which is what the testbench sees just after the edge (Moore outputs use only state, Mealy outputs also inputs).
+ * spec = { state: {name: width}, reset: {name: expr}, next: {name: expr}, checks: {output: expr}, bins?: [{id, desc, cond}] }
+ */
+function seqExprModel(cfg, ports, spec, prefix) {
+  const P = prefix || 'SEQ';
+  const clkRst = new Set([cfg.clock && cfg.clock.name, cfg.reset && cfg.reset.name].filter(Boolean));
+  const ins = ports.filter(p => p.dir === 'input' && !clkRst.has(p.name));
+  const outs = outsOf(ports);
+  const state = Object.fromEntries(Object.entries(spec.state || {}).map(([k, w]) => [k, Math.max(1, Number(w) || 1)]));
+  if (!Object.keys(state).length) throw new Error('behavior.state: list the state variables and their widths, e.g. {"cnt": 4}');
+  for (const k of Object.keys(state)) if (outs.some(o => o.name === k) || ins.some(i => i.name === k)) { /* allowed: state may share a port name; printed as m_<name> */ }
+  const scope = { inputs: Object.fromEntries(ins.map(p => [p.name, W(p)])), vars: state, outputs: Object.fromEntries(outs.map(p => [p.name, W(p)])), params: {}, varPrefix: 'm_' };
+  const chk = (what, text, w) => { const c = expr.check(text, Object.assign({}, scope, { outWidth: w })); if (!c.ok) throw new Error(`${what}: ${c.errors.join('; ')}`); return c.ast; };
+  const decl = [], reset = [], step = [], checks = [];
+  const py = { reset: {}, next: {}, out: {} };
+  for (const [s, w] of Object.entries(state)) {
+    decl.push(`  logic [${w - 1}:0] m_${s}, n_${s};`);
+    const rtext = (spec.reset || {})[s] != null ? String(spec.reset[s]) : '0';
+    const ra = chk(`behavior.reset.${s}`, rtext, w);
+    reset.push(`    m_${s} = ${expr.toSV(ra, scope)};`);
+    py.reset[s] = expr.toPy(expr.parse(rtext), scope, w);
+    const ntext = (spec.next || {})[s];
+    if (ntext == null) throw new Error(`behavior.next.${s}: write the next-state expression (use "${s}" to hold the value)`);
+    const na = chk(`behavior.next.${s}`, ntext, w);
+    step.push(`    n_${s} = ${expr.toSV(na, scope)};`);
+    py.next[s] = expr.toPy(expr.parse(String(ntext)), scope, w);
+  }
+  step.push(...Object.keys(state).map(s => `    m_${s} = n_${s};`));
+  for (const [o, text] of Object.entries(spec.checks || {})) {
+    const p = outs.find(x => x.name === o);
+    if (!p) throw new Error(`behavior.checks: '${o}' is not an output of ${cfg.dut.top}`);
+    const a = chk(`behavior.checks.${o}`, text, W(p));
+    decl.push(`  logic [${W(p) - 1}:0] x_${o};`);
+    step.push(`    x_${o} = ${expr.toSV(a, scope)};`);
+    reset.push(`    x_${o} = ${expr.toSV(a, scope)};`);   // outputs are checked right after reset too (from the reset state)
+    checks.push({ name: o, exp: 'x_' + o });
+    py.out[o] = expr.toPy(expr.parse(String(text)), scope, W(p));
+  }
+  if (!checks.length) throw new Error('behavior.checks: give the expected value of at least one output');
+  const svRand = ins.map(p => (W(p) <= 32 ? `${W(p)}'(rnd())` : `${W(p)}'({rnd(), rnd()})`)).join(', ');
+  const pyRand = `{${ins.map(p => `${JSON.stringify(p.name)}: rnd.getrandbits(${W(p)})`).join(', ')}}`;
+  const zeros = ins.map(p => `${W(p)}'d0`).join(', '), ones = ins.map(p => `{${W(p)}{1'b1}}`).join(', ');
+  const pyZeros = `{${ins.map(p => `${JSON.stringify(p.name)}: 0`).join(', ')}}`, pyOnes = `{${ins.map(p => `${JSON.stringify(p.name)}: ${(1n << BigInt(W(p))) - 1n}`).join(', ')}}`;
+  const R = `REQ-${P}-01`;
+  const scenarios = [
+    { id: `SC-${P}-001`, req: R, test: 'smoke', title: 'Smoke', desc: 'Reset, then 8 random cycles.', stimulus: '8 random input vectors', expected: 'outputs follow the state model',
+      body: `do_reset(); repeat (8) apply(${svRand});`, pyBody: `    await do_reset(dut, m)\n    for _ in range(8):\n        await step(chk, dut, m, ${pyRand})` },
+    { id: `SC-${P}-002`, req: R, test: 'boundary', title: 'All zeros, all ones', desc: '16 cycles with every input 0, then 16 with every input all ones.', stimulus: 'constant inputs', expected: 'outputs follow the state model',
+      body: `do_reset(); repeat (16) apply(${zeros}); repeat (16) apply(${ones});`, pyBody: `    await do_reset(dut, m)\n    for _ in range(16):\n        await step(chk, dut, m, ${pyZeros})\n    for _ in range(16):\n        await step(chk, dut, m, ${pyOnes})` },
+    { id: `SC-${P}-003`, req: R, test: 'reset', title: 'Reset in the middle', desc: 'Random cycles, reset, random cycles.', stimulus: 'random, reset, random', expected: 'state returns to its reset value',
+      body: `do_reset(); repeat (10) apply(${svRand}); do_reset(); repeat (10) apply(${svRand});`, pyBody: `    await do_reset(dut, m)\n    for _ in range(10):\n        await step(chk, dut, m, ${pyRand})\n    await do_reset(dut, m)\n    for _ in range(10):\n        await step(chk, dut, m, ${pyRand})` },
+    { id: `SC-${P}-004`, req: R, test: 'random', title: 'Seeded random', desc: 'ITERATIONS random cycles, reproducible by seed.', stimulus: 'random inputs', expected: 'outputs follow the state model',
+      body: `do_reset(); repeat (ITERATIONS) apply(${svRand});`, pyBody: `    await do_reset(dut, m)\n    for _ in range(ITERATIONS):\n        await step(chk, dut, m, ${pyRand})` }
+  ];
+  const bins = (spec.bins || []).map(b => ({ id: `BIN-${P}-${b.id}`, scenario: scenarios[3].id, desc: b.desc, cond: expr.toSV(chk(`bin ${b.id}`, b.cond, 1), scope), stimulus: 'random' }));
+  return {
+    seq: true, roles: {}, inputs: ins.map(p => ({ name: p.name, width: W(p) })), outputs: outs.map(p => ({ name: p.name, width: W(p) })),
+    decl: decl.join('\n'), reset: reset.join('\n'), step: step.join('\n'), checks,
+    requirements: [{ id: R, text: spec.reqText || 'After every clock edge, each checked output shall equal its expected value computed from the state model (dvflow.json → behavior.state / reset / next / checks).' }],
+    scenarios, bins, sva: '',
+    expr: { seq: true, py, stateW: state, note: spec.note || 'clocked custom model (behavior.state / next / checks)' }
+  };
+}
+function customSeqModel(cfg, ports) {
+  const b = cfg.behavior || {};
+  return seqExprModel(cfg, ports, { state: b.state, reset: b.reset, next: b.next, checks: b.checks, bins: b.bins_expr, reqText: b.spec || undefined }, 'CUS');
+}
 
 /** build a template model, with a clear message when the ports cannot be mapped */
 function build(id, cfg, ports) {
@@ -295,4 +370,4 @@ function build(id, cfg, ports) {
   }
 }
 
-module.exports = { TEMPLATE_SPECS, LABELS, exprModel, customExprModel, checksWritten, build, MapError };
+module.exports = { TEMPLATE_SPECS, LABELS, exprModel, customExprModel, checksWritten, stateWritten, seqExprModel, customSeqModel, build, MapError };

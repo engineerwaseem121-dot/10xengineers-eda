@@ -8,5 +8,21 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "32-bit program counter with load, signed relative branch and +4 increment",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "p": 32
+    },
+    "reset": {
+      "p": "32'h0000_0000"
+    },
+    "next": {
+      "p": "load ? load_addr : branch ? p + offset : en ? p + 4 : p"
+    },
+    "checks": {
+      "pc": "p"
+    },
+    "source": "written from SPEC.md (RESET_VECTOR = 0 default)"
+  }
 }

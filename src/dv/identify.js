@@ -17,7 +17,7 @@ const PROTOCOLS = {
 };
 const LABELS = {
   gate: 'logic gate', adder: 'adder', subtractor: 'subtractor', add_sub: 'adder-subtractor', multiplier: 'multiplier', comparator: 'comparator',
-  alu: 'ALU', mux: 'multiplexer', demux: 'demultiplexer', encoder: 'encoder', priority_encoder: 'priority encoder', decoder: 'decoder',
+  alu: 'ALU', bus_regs: 'bus register block', mux: 'multiplexer', demux: 'demultiplexer', encoder: 'encoder', priority_encoder: 'priority encoder', decoder: 'decoder',
   code_converter: 'code converter', parity: 'parity generator/checker', crc: 'CRC', hamming: 'Hamming code', dff: 'flip-flop / register', latch: 'latch',
   shift_register: 'shift register', counter: 'counter', updown_counter: 'up/down counter', lfsr: 'LFSR', pc: 'program counter', register_file: 'register file',
   memory: 'memory', fifo: 'FIFO', pipeline: 'valid/ready pipeline', fsm: 'state machine', custom: 'custom design'
@@ -61,6 +61,8 @@ function identify(mod, text) {
     // a bus / serial protocol block is verified with transactions on that protocol, never with a generic counter/memory/pipeline model;
     // AXI-Stream is the exception (a stream FIFO or register slice really is a FIFO / pipeline)
     add('custom', protocol === 'axis' ? 2 : 16, `${P.label} ${role || ''} ${protocol === 'axis' ? 'interface' : 'protocol block: verify with bus transactions'} (${ports.filter(p => P.need.concat(P.opt).some(re => re.test(p.name))).map(p => p.name).slice(0, 6).join(', ')})`.replace('  ', ' '));
+    if (['apb', 'axi4lite', 'wishbone'].includes(protocol) && role === 'slave' && !nm(/sram|ram|mem|timer|uart|spi|i2c|dma/)) add('bus_regs', 20, `${PROTOCOLS[protocol].label} register block: checked with bus transfers against the register map in the spec`);
+    if (['apb', 'axi4lite', 'wishbone'].includes(protocol) && role === 'slave' && nm(/timer/)) add('bus_regs', 17, `${PROTOCOLS[protocol].label} peripheral with registers: registers checked with bus transfers (hardware-updated registers are marked volatile)`);
     if (protocol === 'axis' && (nm(/fifo/) || (has(/full/) && has(/empty/)))) add('fifo', 6, 'AXI-Stream FIFO');
     else if (protocol === 'axis') add('pipeline', 5, 'AXI-Stream valid/ready data path');
   }

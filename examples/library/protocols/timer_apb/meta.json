@@ -1,12 +1,46 @@
 {
   "name": "timer_apb",
   "category": "protocols",
-  "expected_template": "custom",
+  "expected_template": "bus_regs",
   "protocol": "apb",
   "sequential": true,
   "clock": "pclk",
   "reset": "presetn",
   "reset_active_low": true,
   "summary": "APB timer: LOAD, VALUE, CTRL(enable, irq_en), STATUS(pending, W1C), periodic down-count with irq",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "registers": [
+      {
+        "name": "LOAD",
+        "offset": "0x0",
+        "reset": "0",
+        "access": "rw"
+      },
+      {
+        "name": "VALUE",
+        "offset": "0x4",
+        "reset": "0",
+        "access": "ro",
+        "volatile": true
+      },
+      {
+        "name": "CTRL",
+        "offset": "0x8",
+        "reset": "0",
+        "access": "rw",
+        "mask": "0x3"
+      },
+      {
+        "name": "STATUS",
+        "offset": "0xC",
+        "reset": "0",
+        "access": "w1c",
+        "mask": "0x1",
+        "volatile": true
+      }
+    ],
+    "unmapped": "error",
+    "source": "register map from SPEC.md"
+  }
 }

@@ -221,7 +221,7 @@ function toSV(ast, scope) {
   const P = n => {
     switch (n.t) {
       case 'num': return n.s;
-      case 'id': { const r = resolveName(n, scope); if (!r) return n.v; return r.kind === 'in' ? 'in_' + r.name : r.kind === 'param' ? `32'd${r.value}` : r.name; }
+      case 'id': { const r = resolveName(n, scope); if (!r) return n.v; return r.kind === 'in' ? 'in_' + r.name : r.kind === 'param' ? `32'd${r.value}` : (scope.varPrefix != null ? scope.varPrefix : '') + r.name; }
       case 'bit': return `${P(n.x)}[${P(n.i)}]`;
       case 'part': return `${P(n.x)}[${P(n.h)}:${P(n.l)}]`;
       case 'cat': return `{${n.items.map(P).join(', ')}}`;

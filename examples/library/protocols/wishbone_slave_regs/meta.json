@@ -1,12 +1,42 @@
 {
   "name": "wishbone_slave_regs",
   "category": "protocols",
-  "expected_template": "custom",
+  "expected_template": "bus_regs",
   "protocol": "wishbone",
   "sequential": true,
   "clock": "clk_i",
   "reset": "rst_i",
   "reset_active_low": false,
   "summary": "Wishbone B4 classic slave with four 32-bit registers, byte selects, registered one-cycle ack",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "registers": [
+      {
+        "name": "REG0",
+        "offset": "0x0",
+        "reset": "0",
+        "access": "rw"
+      },
+      {
+        "name": "REG1",
+        "offset": "0x4",
+        "reset": "0",
+        "access": "rw"
+      },
+      {
+        "name": "REG2",
+        "offset": "0x8",
+        "reset": "0",
+        "access": "rw"
+      },
+      {
+        "name": "REG3",
+        "offset": "0xc",
+        "reset": "0",
+        "access": "rw"
+      }
+    ],
+    "addressing": "word",
+    "source": "register map from SPEC.md"
+  }
 }

@@ -8,5 +8,24 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "Debouncer: output follows input after STABLE_CYCLES consecutive samples",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "cnt": 2,
+      "d": 1
+    },
+    "reset": {
+      "cnt": "0",
+      "d": "0"
+    },
+    "next": {
+      "cnt": "(din == d) ? 0 : (cnt == 3) ? 0 : cnt + 1",
+      "d": "(din != d && cnt == 3) ? din : d"
+    },
+    "checks": {
+      "dout": "d"
+    },
+    "source": "written from SPEC.md (STABLE_CYCLES = 4 default)"
+  }
 }

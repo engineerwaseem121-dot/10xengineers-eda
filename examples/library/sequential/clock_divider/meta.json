@@ -8,5 +8,24 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "Even clock divider (DIV=4 default) with 50% duty cycle",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "cnt": 2,
+      "co": 1
+    },
+    "reset": {
+      "cnt": "0",
+      "co": "0"
+    },
+    "next": {
+      "cnt": "(cnt == 1) ? 0 : cnt + 1",
+      "co": "(cnt == 1) ? ~co : co"
+    },
+    "checks": {
+      "clk_out": "co"
+    },
+    "source": "written from SPEC.md (DIV = 4 default)"
+  }
 }

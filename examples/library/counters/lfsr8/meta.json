@@ -8,5 +8,21 @@
   "reset": "rst_n",
   "reset_active_low": true,
   "summary": "8-bit Fibonacci LFSR, taps 8,6,5,4, seed 0x01",
-  "check": "PASS"
+  "check": "PASS",
+  "behavior": {
+    "sequential": true,
+    "state": {
+      "r": 8
+    },
+    "reset": {
+      "r": "8'h01"
+    },
+    "next": {
+      "r": "en ? {r[6:0], r[7] ^ r[5] ^ r[4] ^ r[3]} : r"
+    },
+    "checks": {
+      "q": "r"
+    },
+    "source": "written from SPEC.md"
+  }
 }
