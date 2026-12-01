@@ -611,7 +611,7 @@ Supporting commands:
 Linker scripts (`.ld`, `.lds`) are highlighted too.
 
 ## 9. MCP server for AI agents
-The extension ships an MCP server, so Claude Code, Cursor, Copilot and other agents can query your verification data. Its tools:
+The extension ships an MCP server, so Claude Code, Copilot and other agents can query your verification data. Its tools:
 - `coverage_summary`
 - `coverage_holes`
 - `testplan_status`
@@ -622,7 +622,7 @@ The extension ships an MCP server, so Claude Code, Cursor, Copilot and other age
 - `uvm_lint`
 - `generate_uvm_env`
 
-VS Code 1.101+ registers it automatically. For other clients, run **10x EDA: Copy MCP Server Config** and paste the result into `.mcp.json` or `~/.cursor/mcp.json`. The server runs on the editor's own runtime, so no Node.js install is needed.
+VS Code 1.101+ registers it automatically. For other clients, run **10x EDA: Copy MCP Server Config** and paste the result into `.mcp.json`. The server runs on the editor's own runtime, so no Node.js install is needed.
 
 ## 10. Questa setup (Windows / Ubuntu)
 10x EDA finds Questa or ModelSim automatically. It looks in PATH, `QUESTA_HOME`, `C:\questasim64_*`, Intel `questa_fse`, `/opt/questasim*`, `~/intelFPGA*` and similar locations. You can also set it yourself with **10x EDA: Configure Questa / ModelSim Path**, which writes `tenxDebug.questa.path`. Examples:

@@ -759,7 +759,7 @@ function register(context, h) {
         if (fc) { run.addCoverage(fc); }
       }
       run.end();
-    } catch (e) { /* older VS Code / Cursor without coverage API */ }
+    } catch (e) { /* older VS Code without coverage API */ }
   }
   const covWatch = vscode.workspace.createFileSystemWatcher('**/*.{ucdb,info,dat,txt}', false, true, false);
   sub(covWatch);

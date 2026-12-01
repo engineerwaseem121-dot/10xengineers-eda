@@ -1,5 +1,5 @@
 'use strict';
-/* VS Code / Cursor front-end for the DV flow engine (same engine as the dvflow CLI / Makefile). */
+/* VS Code front-end for the DV flow engine (same engine as the dvflow CLI / Makefile). */
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');

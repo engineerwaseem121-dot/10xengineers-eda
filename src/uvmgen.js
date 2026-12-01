@@ -757,7 +757,7 @@ ${f.scoreboard ? `| ${at('components', '')}${n}_scoreboard.sv | Scoreboard + ref
 | tb.f | This testbench's file list. RTL is design/design.f, shared with the other testbenches |
 ${f.questa ? `| ${at('sim', '')}Makefile, run.sh, run.bat, out/ | Same sim folder as pyuvm. run.do is the Questa script the Makefile calls |\n` : ''}
 ## Run
-- In VS Code / Cursor: **10xEngineers EDA: Run Questa Simulation**. It compiles, runs, writes the UCDB, produces a report and opens the coverage dashboard.
+- In VS Code: **10xEngineers EDA: Run Questa Simulation**. It compiles, runs, writes the UCDB, produces a report and opens the coverage dashboard.
 - CLI: \`vsim -c -do "do ${at('sim', '')}run.do ${n}_closure_test"\` then \`vcover report -details -output cov.txt cov_${n}_closure_test_<seed>.ucdb\`
 - Passive agent: add \`+PASSIVE\` to the vsim command line, or set \`cfg.is_active = UVM_PASSIVE\` in a derived test.
 `;

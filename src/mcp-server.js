@@ -2,7 +2,7 @@
 'use strict';
 /*
  * 10xEngineers EDA MCP server (stdio, JSON-RPC 2.0, newline-delimited) for AI agents.
- * Run with any Node, or with the editor's runtime: ELECTRON_RUN_AS_NODE=1 <Code|Cursor executable> mcp-server.js
+ * Run with any Node, or with the editor's runtime: ELECTRON_RUN_AS_NODE=1 <VS Code executable> mcp-server.js
  */
 const fs = require('fs');
 const path = require('path');

@@ -650,7 +650,7 @@ function activate(context) {
   sub(vscode.commands.registerCommand('tenxDebug.copyMcpConfig', async () => {
     const conf = { mcpServers: { '10xengineer-eda': { command: process.execPath, args: [mcpScript], env: mcpEnv } } };
     await vscode.env.clipboard.writeText(JSON.stringify(conf, null, 2));
-    vscode.window.showInformationMessage('MCP server config copied. Paste it into .mcp.json (Claude Code), ~/.cursor/mcp.json (Cursor) or your agent\'s MCP settings.');
+    vscode.window.showInformationMessage('MCP server config copied. Paste it into .mcp.json (Claude Code) or your agent\'s MCP settings.');
   }));
 }
 

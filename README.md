@@ -1,6 +1,6 @@
 # 10x EDA
 
-**The design-verification suite for VS Code and Cursor.** Open one RTL file and get self-checking SystemVerilog, UVM and cocotb testbenches, regressions on Icarus, Verilator, Questa or VCS, a live dashboard, an Excel test plan, waveforms with protocol decoders, formal proof and sign-off. No simulator install and no license are needed for the open-source flow.
+**The design-verification suite for VS Code.** Open one RTL file and get self-checking SystemVerilog, UVM and cocotb testbenches, regressions on Icarus, Verilator, Questa or VCS, a live dashboard, an Excel test plan, waveforms with protocol decoders, formal proof and sign-off. No simulator install and no license are needed for the open-source flow.
 
 [![Marketplace](https://img.shields.io/visual-studio-marketplace/v/WaseemAbbas.10xengineer-eda?label=VS%20Code%20Marketplace&color=0e639c)](https://marketplace.visualstudio.com/items?itemName=WaseemAbbas.10xengineer-eda)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/WaseemAbbas.10xengineer-eda?color=0e639c)](https://marketplace.visualstudio.com/items?itemName=WaseemAbbas.10xengineer-eda)
@@ -167,7 +167,7 @@ my_block/
 |---|---|
 | Icarus Verilog 12, Verilator 5.054 (+ UVM), Yosys, SymbiYosys, GHDL, cocotb 2.1 | From the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools`, or your own installation |
 | QuestaSim / ModelSim, Synopsys VCS | From your installation and license (**DV: Configure Simulators**, **DV: Check Tools**) |
-| Platforms | Windows (Docker Desktop or Docker Engine in WSL) and Linux; VS Code and Cursor |
+| Platforms | Windows (Docker Desktop or Docker Engine in WSL) and Linux; VS Code |
 
 Every step is also a terminal command, for make and CI: `dvflow init`, `regress`, `uvm`, `cocotb`, `signoff`, `mutate`, `library`, `new`, `check-tools`, `toolchain`.
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.4
+- **VS Code only.** The README, generated text and MCP instructions no longer mention Cursor.
+
 ## 0.27.3
 - **UVM and pyuvm use the same sim folder.** Both have `sim/Makefile`, `sim/run.sh`, `sim/run.bat` and `sim/out/`. UVM also keeps `sim/run.do`, which Questa launches.
 
