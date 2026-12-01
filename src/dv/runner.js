@@ -177,7 +177,7 @@ function runProc(c, logFile, timeoutMs, token, env, simId) {
 /* ------------------------------------------------------------------ log parsing + classification */
 function parseSimLog(text) {
   const lines = text.split(/\r?\n/);
-  const r = { result: null, errors: 0, checks: 0, reason: '', mismatches: [], missing: [], timeout: null, scenarios: {}, bins: {}, asserts: [], license: false, licenseLines: [], firstError: null };
+  const r = { result: null, errors: 0, checks: 0, reason: '', mismatches: [], missing: [], timeout: null, scenarios: {}, bins: {}, asserts: [], license: false, licenseLines: [], firstError: null, funcov: null };
   lines.forEach((l, i) => {
     let m;
     if ((m = /DVFLOW_RESULT (PASS|FAIL) errors=(\d+) checks=(\d+)(?: reason=(\S+))?/.exec(l))) { r.result = m[1]; r.errors = +m[2]; r.checks = +m[3]; r.reason = m[4] || ''; }
@@ -186,6 +186,7 @@ function parseSimLog(text) {
     else if ((m = /DVFLOW_TIMEOUT t=(\d+) .*?scenario=(\S+)/.exec(l))) r.timeout = { line: i + 1, time: +m[1], scenario: m[2] };
     else if ((m = /DVFLOW_SCENARIO (\S+) ran=(\d+) checks=(\d+) fails=(\d+)/.exec(l))) r.scenarios[m[1]] = { ran: +m[2], checks: +m[3], fails: +m[4] };
     else if ((m = /DVFLOW_BIN (\S+) (\d+)/.exec(l))) r.bins[m[1]] = +m[2];
+    else if ((m = /DVFLOW_FUNCCOV\s+(n\/a|[0-9]+(?:\.[0-9]+)?)/.exec(l))) { if (m[1] !== 'n/a') r.funcov = +m[1]; }
     else if (/\*\* Error: .*Assertion|Offending '|\(assertion (error|failure)\)|assertion (error|failure)/i.test(l)) r.asserts.push({ line: i + 1, text: l.trim() });
   });
   const dg = sim.diagnose(text);
@@ -626,7 +627,8 @@ function functionalRow(meta, exec, countable, bins, fpct) {
     return Object.assign(base, { type: 'Functional (covergroup bins)', state: 'reported', pct: b && b.total ? Math.round(b.hit * 10000 / b.total) / 100 : c.covergroups.pct, hit: b ? b.hit : null, total: b ? b.total : null, note: `from the UCDB: ${c.covergroups.groups.length || 'all'} covergroup type(s), merged over ${c.runs} run(s)` });
   }
   const attributed = (meta.kind === 'cocotb' || meta.kind === 'pyuvm') && exec.length;
-  const note = `${bins.filter(x => x.state === 'waived').length} waived (excluded)` + (attributed ? ' · bins attributed from the scenarios this run executed, not per-condition covergroup sampling (run the UVM testbench on Questa / VCS for sampled covergroups)' : '');
+  const lib = meta.libCov == null ? '' : ` · cocotb-coverage ${meta.libCov}%`;
+  const note = `${bins.filter(x => x.state === 'waived').length} waived (excluded)` + (attributed ? ' · bins attributed from the scenarios this run executed, not per-condition covergroup sampling (run the UVM testbench on Questa / VCS for sampled covergroups)' : '') + lib;
   return Object.assign(base, { state: exec.length ? 'reported' : 'unavailable', pct: fpct, hit: countable.filter(x => x.state === 'hit').length, total: countable.length, note });
 }
 function covergroupRow(meta, caps) {
@@ -673,6 +675,8 @@ function assemble(root, cfg, meta, runs, builds, model) {
   });
   const countable = bins.filter(b => b.state === 'hit' || b.state === 'unhit');
   const fpct = countable.length ? Math.round(countable.filter(b => b.state === 'hit').length * 10000 / countable.length) / 100 : null;
+  const libVals = runs.map(r => r.parsed && r.parsed.funcov).filter(v => typeof v === 'number');
+  meta.libCov = libVals.length ? Math.round(libVals.reduce((a, b) => a + b, 0) / libVals.length * 100) / 100 : null;
   // simulator coverage (code coverage): only where the adapter supports it and data exists
   const caps = meta.capabilities;
   const types = [

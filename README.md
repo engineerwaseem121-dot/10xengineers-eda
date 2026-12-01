@@ -135,7 +135,7 @@ The mutation report scores how many planted bugs the tests catch, and explains s
 | `tests/<dut>_tests.sv` | **Tests** — one `uvm_test` per scenario, same names as the SV and cocotb benches |
 | `tb_top.sv`, `components/<dut>_pkg.sv` | **Top + package** — clock/reset, DUT instance, and the package that ties it together |
 | `tb.f` | **Testbench file list** — this folder only. RTL is `design/design.f` |
-| `sim/` | **Same folder as pyuvm** — `Makefile`, `run.sh`, `run.bat`, `out/`. UVM also has `run.do`, which Questa runs |
+| `sim/` | **Same folder as pyuvm** — `Makefile`, `run.sh`, `run.bat`, and `out/<simulator>/{build,waves,reports,coverage}`. UVM also has `run.do`, which Questa runs |
 
 Run it with **DV: Run Regression** (or `dvflow uvm --sim questa|vcs|verilator`). Because the driver, monitor and scoreboard share the one reference model, the UVM result matches the SV and cocotb results scenario for scenario.
 

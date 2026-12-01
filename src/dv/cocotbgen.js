@@ -44,7 +44,15 @@ else:
         pass
 
 
+_COV_REPORTED = False
+
+
 def cov_report():
+    """Print DVFLOW_FUNCCOV and write the YAML once. pyuvm calls this from finish() and report_phase."""
+    global _COV_REPORTED
+    if _COV_REPORTED:
+        return
+    _COV_REPORTED = True
     if not _HAVE_COV:
         print("DVFLOW_FUNCCOV n/a (pip install cocotb-coverage for library functional coverage)", flush=True)
         return
@@ -799,10 +807,11 @@ ifeq ($(SIM),verilator)
 EXTRA_ARGS += --timing -Wno-fatal -Wno-lint -Wno-style
 ifeq ($(DVFLOW_COVERAGE),1)
 EXTRA_ARGS += --coverage
-PLUSARGS += +verilator+coverage+file+$(CURDIR)/$(OUT)/coverage/coverage.dat
+COCOTB_PLUSARGS += +verilator+coverage+file+$(CURDIR)/$(OUT)/coverage/coverage.dat
 endif
 ifeq ($(WAVES),1)
-EXTRA_ARGS += --trace --trace-file $(CURDIR)/$(OUT)/waves/dump
+COMPILE_ARGS += --trace --trace-structs --trace-file $(CURDIR)/$(OUT)/waves/dump
+SIM_ARGS += --trace
 endif
 endif
 ${params}

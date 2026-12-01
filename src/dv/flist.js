@@ -116,6 +116,7 @@ function simTail() {
     'collect-out:',
     '\t@mkdir -p $(OUT)/build $(OUT)/waves $(OUT)/reports $(OUT)/coverage',
     '\t@if [ -f $(OUT)/build/results.xml ]; then mv -f $(OUT)/build/results.xml $(OUT)/reports/; fi',
+    '\t@for f in $(OUT)/build/*.fst $(OUT)/build/*.vcd; do if [ -f $$f ]; then mv -f $$f $(OUT)/waves/; fi; done',
     '\t@for f in dump.vcd dump.fst waves.vcd waves.fst coverage.dat functional_coverage.yml results.xml transcript; do \\',
     '\t  if [ -f $$f ]; then \\',
     '\t    case $$f in \\',
@@ -198,14 +199,14 @@ $(OUT)/build/sim:
 	mkdir -p $(OUT)/build $(OUT)/waves $(OUT)/reports $(OUT)/coverage
 	verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module $(TB) -Mdir $(OUT)/build -o sim $(COMPILE_ARGS) $(VERILOG_SOURCES)
 run: all
-	cd $(OUT)/waves && $(CURDIR)/$(OUT)/build/sim
+	cd $(OUT)/waves && $(CURDIR)/$(OUT)/build/sim +WAVES
 else
 all: $(OUT)/build/sim.vvp
 $(OUT)/build/sim.vvp:
 	mkdir -p $(OUT)/build $(OUT)/waves $(OUT)/reports $(OUT)/coverage
 	iverilog -g2012 -o $(OUT)/build/sim.vvp -s $(TB) $(COMPILE_ARGS) $(VERILOG_SOURCES)
 run: all
-	cd $(OUT)/waves && vvp $(CURDIR)/$(OUT)/build/sim.vvp
+	cd $(OUT)/waves && vvp $(CURDIR)/$(OUT)/build/sim.vvp +WAVES
 endif
 
 clean:

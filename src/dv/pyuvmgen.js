@@ -6,8 +6,10 @@
  * but is written in Python and runs on top of cocotb:
  *
  *   pyuvm/
- *     test_<top>.py                 cocotb entry module (puts the sub-folders on sys.path, imports the tests)
- *     Makefile                      cocotb/pyuvm build (Icarus default, Verilator)
+ *     tb_top.py                     cocotb entry module (puts the sub-folders on sys.path, imports the tests)
+ *     tb.f
+ *     sim/Makefile                  cocotb/pyuvm build (Icarus default, Verilator)
+ *     sim/out/<simulator>/          build, waves, reports, coverage
  *     components/
  *       <top>_model.py              reference model + clocking helpers + functional coverage (shared with the cocotb flow)
  *       <top>_seq_item.py           uvm_sequence_item (one stimulus vector / reset / drain marker)
@@ -302,11 +304,14 @@ class ${top}_base_test(uvm_test):
         if self.seq_cls is not None:
             seq = self.seq_cls("seq")
             await seq.start(self.env.agent.seqr)
+        err = None
         try:
             self.env.sb.chk.finish()     # prints DVFLOW_SCENARIO / DVFLOW_RESULT (and asserts on failure)
-        except AssertionError:
-            pass                          # the DVFLOW_RESULT line already carries the verdict
+        except AssertionError as e:
+            err = e                       # drop the objection first, or the phase never ends
         self.drop_objection()
+        if err is not None:
+            raise err
 
 
 ${testClasses}`;
@@ -449,10 +454,11 @@ ifeq ($(SIM),verilator)
 EXTRA_ARGS += --timing -Wno-fatal -Wno-lint -Wno-style
 ifeq ($(DVFLOW_COVERAGE),1)
 EXTRA_ARGS += --coverage
-PLUSARGS += +verilator+coverage+file+$(CURDIR)/$(OUT)/coverage/coverage.dat
+COCOTB_PLUSARGS += +verilator+coverage+file+$(CURDIR)/$(OUT)/coverage/coverage.dat
 endif
 ifeq ($(WAVES),1)
-EXTRA_ARGS += --trace --trace-file $(CURDIR)/$(OUT)/waves/dump
+COMPILE_ARGS += --trace --trace-structs --trace-file $(CURDIR)/$(OUT)/waves/dump
+SIM_ARGS += --trace
 endif
 endif
 ${params}

@@ -490,6 +490,10 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
   assert.ok(/@pyuvm\.test\(\)/.test(g.files['pyuvm/tests/adder_tests.py']));
   assert.ok(/class adder_smoke_seq/.test(g.files['pyuvm/sequences/adder_sequences.py']));
   assert.ok(/cov_sample/.test(g.files['pyuvm/components/adder_model.py']));
+  assert.ok(/_COV_REPORTED/.test(g.files['pyuvm/components/adder_model.py']));
+  assert.ok(/raise err/.test(g.files['pyuvm/tests/adder_tests.py']));
+  const parsed = R('src/dv/runner.js').parseSimLog('DVFLOW_FUNCCOV n/a (pip install cocotb-coverage)\nDVFLOW_FUNCCOV 75.50\n');
+  assert.strictEqual(parsed.funcov, 75.5);
   assert.ok(/CoverPoint/.test(g.files['pyuvm/components/adder_model.py']));
 });
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.6
+- **A failing pyuvm test fails the run.** The checker still prints `DVFLOW_RESULT FAIL`, then the objection is dropped and the assertion is raised, so cocotb does not report a pass.
+- **Functional coverage is reported once.** `cov_report()` prints `DVFLOW_FUNCCOV` and writes the YAML a single time. The dashboard note includes that library percentage.
+- **Verilator waveforms stay compile-time flags.** `--trace` is not passed to the simulator binary. Icarus FST dumps are moved from `out/<simulator>/build` into `waves`. `make run` on the SystemVerilog bench passes `+WAVES`.
+
 ## 0.27.5
 - **Simulator output is split.** `sim/out/` is no longer one shared folder. Each simulator writes `out/<simulator>/build` (objects and the binary), `waves`, `reports` (functional coverage, cocotb results, text reports) and `coverage` (line/branch/toggle data). Icarus and Verilator no longer overwrite each other.
 
