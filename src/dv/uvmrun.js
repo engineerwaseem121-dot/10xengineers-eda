@@ -34,6 +34,15 @@ function uvmHome(simId) {
   return process.env.UVM_HOME || u.uvm_home || '';
 }
 
+/** A UVM tree that contains src/uvm_pkg.sv, from UVM_HOME, the user file, or a usual install path. */
+function findUvmHome() {
+  const set = uvmHome('verilator');
+  const cands = [set, '/opt/uvm', '/usr/share/uvm', '/usr/local/share/uvm'];
+  if (process.env.HOME) cands.push(path.join(process.env.HOME, 'uvm'));
+  for (const h of cands) if (h && fs.existsSync(path.join(h, 'src', 'uvm_pkg.sv'))) return h;
+  return '';
+}
+
 function steps(simId, t, ctx) {
   const { uvmDir, runDir, test, seed, cov } = ctx;
   const compileCwd = ctx.compileCwd || uvmDir;
@@ -59,9 +68,9 @@ function steps(simId, t, ctx) {
     };
   }
   if (simId === 'verilator') {
-    const home = ctx.container ? '/opt/uvm' : uvmHome('verilator');     // the container image ships UVM at /opt/uvm
-    if (!ctx.container && (!home || !fs.existsSync(path.join(home, 'src', 'uvm_pkg.sv')))) {
-      throw Object.assign(new Error(`Verilator UVM needs the UVM sources: set UVM_HOME (or "uvm_home" under "verilator" in ${sim.USER_FILE}) to a UVM 2017/2020 folder containing src/uvm_pkg.sv. Current: '${home || 'not set'}'.`), { exitCode: 2, blocked: true });
+    const home = ctx.container ? '/opt/uvm' : findUvmHome();     // the container image ships UVM at /opt/uvm
+    if (!ctx.container && !home) {
+      throw Object.assign(new Error(`Verilator UVM needs the UVM sources. Set UVM_HOME (or "uvm_home" under "verilator" in ${sim.USER_FILE}) to a UVM 2017/2020 folder containing src/uvm_pkg.sv, or run "10x EDA: Set Up Open-Source Toolchain" — that image includes UVM. Current: not set.`), { exitCode: 2, blocked: true });
     }
     const v = t[sim.IS_WIN ? 'verilator_bin' : 'verilator'];
     // in the container, compile on its own filesystem: UVM expands to thousands of C++ files, far too slow on a
@@ -118,8 +127,27 @@ async function run(root, cfg, o) {
   // first run without local tools: download the Docker image (once, with progress) before choosing the simulator
   try { await require('./container').prepare({ sims: [simId], override: o.override, log, token: o.token }); }
   catch (e) { throw Object.assign(new Error('Docker toolchain: ' + e.message), { exitCode: 2 }); }
-  const det = sim.detect(simId, ov);
+  let det = sim.detect(simId, ov);
   if (!det.available) throw Object.assign(new Error(`${sim.ADAPTERS[simId].label} unavailable: ${det.reason}. ${sim.fixHint(simId)}`), { exitCode: 2 });
+  // A local Verilator has no UVM library. The toolchain image ships both, at /opt/uvm.
+  if (simId === 'verilator' && !det.container && !findUvmHome()) {
+    const ct = require('./container');
+    ct.configure({ roots: [root] });
+    if (ct.config().mode !== 'local') {
+      try { await ct.prepare({ need: true, sims: ['verilator'], log, token: o.token }); }
+      catch (e) { log('# toolchain: ' + e.message); }
+      if (ct.canRun([root]) && ct.available().ok) {
+        const av = ct.available();
+        log(`# Verilator is installed, but UVM sources are not. Using the toolchain image, which includes UVM at /opt/uvm.`);
+        det = Object.assign({}, det, {
+          container: true,
+          source: `container ${av.image.image} (${av.engine.label})`,
+          version: ct.toolVersion('verilator') || det.version,
+          tools: { verilator: 'ctr:verilator', verilator_bin: 'ctr:verilator', verilator_coverage: 'ctr:verilator_coverage' }
+        });
+      }
+    }
+  }
   const env = sim.licenseEnv(simId, ov);
   let runId = `${runner.nowId()}-uvm-${simId}`;
   { const base = runId; let k = 2; while (fs.existsSync(path.join(root, 'runs', runId))) runId = `${base}-${k++}`; }

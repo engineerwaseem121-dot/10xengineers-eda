@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.1
+- **Verilator UVM without a local UVM tree.** If Verilator is installed but `UVM_HOME` is not set, the UVM run uses the open-source toolchain image, which includes the UVM sources at `/opt/uvm`.
+
 ## 0.27.0
 - **One design folder.** RTL and its file list live in `design/` (`design/design.f`, paths relative to that folder). A file left in the project root is moved into `design/` when the testbench is written. Add a design file by editing `design/design.f`.
 - **Each testbench has `tb.f` and `sim/`.** `tb_sv/`, `uvm/`, `tb_cocotb/` and `pyuvm/` no longer carry their own `design.f`, `files.f`, or `read_design.py`. The Makefile is `sim/Makefile` and build output goes to `sim/out/`. pyuvm matches the UVM shape: `tb_top.py`, `components/`, `sequences/`, `tests/`, `sim/`.
