@@ -479,6 +479,8 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
   const k = Object.keys(g.files);
   ['pyuvm/test_adder.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/design.f', 'pyuvm/tb.f', 'pyuvm/files.f'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
   assert.ok(/read_design\.py/.test(g.files['pyuvm/Makefile']) && !/VERILOG_SOURCES \+= \.\.\/adder\.sv/.test(g.files['pyuvm/Makefile']));
+  assert.ok(/COCOTB_TEST_MODULES = adder_tests/.test(g.files['pyuvm/Makefile']));
+  assert.ok(/type\(_obj\)\.__name__ == "Test"/.test(g.files['pyuvm/test_adder.py']));
   assert.ok(/\.\.\/adder\.sv/.test(g.files['pyuvm/design.f']));
   assert.ok(/@pyuvm\.test\(\)/.test(g.files['pyuvm/tests/adder_tests.py']));
   assert.ok(/class adder_smoke_seq/.test(g.files['pyuvm/sequences/adder_sequences.py']));

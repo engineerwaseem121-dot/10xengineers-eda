@@ -312,8 +312,8 @@ class ${top}_base_test(uvm_test):
 ${testClasses}`;
 
   const entryPy = `# pyuvm entry module — cocotb loads this (MODULE = test_${top}).
-# It puts the component folders on sys.path and imports the pyuvm tests so their
-# @pyuvm.test() classes register with cocotb.
+# @pyuvm.test() (cocotb 2) stores each test on the tests module under a name that
+# starts with "__". "import *" skips those, so they are copied across explicitly.
 import os
 import sys
 
@@ -323,7 +323,11 @@ for _d in ("components", "sequences", "tests"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from ${top}_tests import *   # noqa: E402,F401,F403  (registers the @pyuvm.test() classes)
+import ${top}_tests as _tests  # noqa: E402
+
+for _name, _obj in vars(_tests).items():
+    if type(_obj).__name__ == "Test":
+        globals()[_name] = _obj
 `;
 
   const makefilePy = makefile(cfg);
@@ -411,8 +415,9 @@ ${require('./flist').makeSources()}
 
 COCOTB_TOPLEVEL = ${top}
 TOPLEVEL = ${top}
-COCOTB_TEST_MODULES = test_${top}
-MODULE = test_${top}
+# The @pyuvm.test() objects live in tests/${top}_tests.py (cocotb 2 names them __<test>).
+COCOTB_TEST_MODULES = ${top}_tests
+MODULE = ${top}_tests
 
 ifeq ($(SIM),icarus)
 COMPILE_ARGS += -g2012

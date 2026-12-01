@@ -2,7 +2,7 @@
   "name": "10xengineer-eda",
   "displayName": "10x EDA",
   "description": "Verilog, SystemVerilog and UVM verification in VS Code: generate SV/UVM/cocotb testbenches from RTL, run Icarus/Verilator/Questa/VCS regressions, waveforms, coverage, formal and sign-off. Docker installs the open-source tools automatically.",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "publisher": "WaseemAbbas",
   "repository": {
     "type": "git",

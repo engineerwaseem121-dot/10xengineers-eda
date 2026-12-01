@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.26.1
+- **pyuvm tests are visible to cocotb 2.** `@pyuvm.test()` registers each test under a `__name` on the tests module, and `import *` drops those names, so cocotb reported `No tests were discovered`. The Makefile now loads `<top>_tests`, and the entry module copies the test objects across.
+
 ## 0.26.0
 - **Two file lists in every testbench folder.** `tb_sv/`, `uvm/`, `tb_cocotb/` and `pyuvm/` each contain `design.f` (RTL), `tb.f` (that testbench) and `files.f` (`-f design.f` then `-f tb.f`, so one list still compiles).
 - **Add a design file in one place.** The project `design.f` is the RTL list. A run refreshes each folder's `design.f` from it, and the cocotb/pyuvm Makefiles read it through `read_design.py`. Adding a source does not require editing a Makefile.
