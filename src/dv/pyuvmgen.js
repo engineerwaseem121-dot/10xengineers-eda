@@ -381,6 +381,7 @@ make COCOTB_TEST_FILTER=${top}_${parsed.tests[0] ? parsed.tests[0].name : 'smoke
   const files = {
     [`${dir}/tb_top.py`]: entryPy,
     [`${dir}/sim/Makefile`]: makefilePy,
+    [`${dir}/sim/out/.gitkeep`]: '',
     [`${dir}/README.md`]: readme,
     [`${dir}/tb.f`]: flist.tbText(tbPy, []),
     [`${C}/${top}_model.py`]: modelPy,

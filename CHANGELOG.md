@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.2
+- **`sim/out/` is created with the testbench.** `tb_sv/`, `tb_cocotb/` and `pyuvm/` include `sim/out/` so the folder is there before the first run. UVM still writes its build output under `uvm/sim/out/` when the simulation is compiled.
+
 ## 0.27.1
 - **Verilator UVM without a local UVM tree.** If Verilator is installed but `UVM_HOME` is not set, the UVM run uses the open-source toolchain image, which includes the UVM sources at `/opt/uvm`.
 

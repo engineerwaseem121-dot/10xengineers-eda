@@ -850,6 +850,7 @@ The model is written from the behaviour spec, not from the RTL, so a bug in the 
   return { files: {
     [`${dir}/${tbName}`]: text,
     [`${dir}/sim/Makefile`]: makefile(root, c),
+    [`${dir}/sim/out/.gitkeep`]: '',
     [`${dir}/README.md`]: readme,
     [`${dir}/tb.f`]: flist.tbText([tbName], [])
   }, template: c.template, scenarios: model.scenarios.length };

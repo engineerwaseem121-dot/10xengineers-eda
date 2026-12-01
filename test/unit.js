@@ -478,7 +478,7 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
   const cfg = { template: 'adder', dut: { top: 'adder', files: ['adder.sv'], incdirs: [], params: {} }, behavior: {}, clock: { name: 'clk', edge: 'posedge', period_ns: 10 }, reset: { name: '' }, ports: { cin: 'cin', a: 'a', b: 'b', sum: 'sum', cout: 'cout' }, options: { random_iterations: 20 }, tests: ['smoke', 'random'] };
   const g = R('src/dv/pyuvmgen.js').generate(d, cfg);
   const k = Object.keys(g.files);
-  ['pyuvm/tb_top.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/tb.f', 'pyuvm/sim/Makefile'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
+  ['pyuvm/tb_top.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/tb.f', 'pyuvm/sim/Makefile', 'pyuvm/sim/out/.gitkeep'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
   assert.ok(!k.includes('pyuvm/design.f') && !k.includes('pyuvm/files.f') && !k.includes('pyuvm/test_adder.py'));
   assert.ok(/design\/design\.f/.test(g.files['pyuvm/sim/Makefile']) && !/read_design\.py/.test(g.files['pyuvm/sim/Makefile']));
   assert.ok(/SIM_BUILD := out/.test(g.files['pyuvm/sim/Makefile']));
