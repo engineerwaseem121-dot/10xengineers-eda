@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Run the generated cocotb testbench (cocotb_simple_tb/Makefile, or legacy cocotb/) on Icarus or Verilator.
+ * Run the generated cocotb testbench (tb_cocotb/Makefile, or legacy cocotb_simple_tb/, cocotb/) on Icarus or Verilator.
  * Uses a local cocotb install when there is one, otherwise the container toolchain (Python + cocotb + simulators).
  * Every test x seed runs as its own `make` with its own log; results go to runs/<id>-cocotb-<sim>/ and the dashboard.
  */
@@ -26,7 +26,7 @@ function where(root) {
   return { mode: null, reason: 'cocotb could not run: no local cocotb ("pip install cocotb" plus Icarus or Verilator on PATH), and the Docker toolchain is not set up. Install/start Docker, then run "10xEngineers EDA: Set Up Open-Source Toolchain".' };
 }
 
-/** names of the cocotb tests in cocotb_simple_tb/test_<top>.py (or legacy cocotb/) */
+/** names of the cocotb tests in tb_cocotb/test_<top>.py (or legacy cocotb_simple_tb/, cocotb/) */
 function listTests(root, cfg) {
   const f = path.join(root, L.cocotbDir(root), `test_${cfg.dut.top}.py`);
   if (!fs.existsSync(f)) return [];

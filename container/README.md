@@ -10,7 +10,7 @@ The extension can run the open-source tools from a container image, so you don't
 | GHDL | VHDL simulation |
 | Yosys + SymbiYosys (z3, boolector) | Schematics, formal verification |
 | gtkwave CLI tools | FST ↔ VCD conversion |
-| Python: cocotb, pyuvm, pytest | Python testbenches |
+| Python: cocotb, pyuvm, cocotb-coverage, pytest | Python testbenches |
 | make, g++, git | Makefile flows |
 
 Commercial simulators (Questa, VCS) always run from your own installation.

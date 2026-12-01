@@ -189,7 +189,7 @@ function register(context) {
     // RTL loose in the project folder: offer the standard layout (design/ next to tb/, uvm/, testplan/)
     const loose = cfg.dut.files.filter(f => !/[\\/]/.test(f));
     const acts = (tp.k === 'custom' && !behavior.sequential ? ['Write Expected Behaviour'] : ['Generate Testbench']).concat(loose.length ? ['Move RTL to design/'] : []);
-    vscode.window.showInformationMessage(`Proposed DUT configuration for ${mod.name} (${detected}). Review clock edge, reset polarity/cycles, latency, enable and "behavior" (the expected results), then run "DV: Generate Testbench".${loose.length ? ' Tip: keep the RTL in design/ (next to simple_sv_tb/, uvm_tb/ and testplan/).' : ''}`, ...acts).then(async x => {
+    vscode.window.showInformationMessage(`Proposed DUT configuration for ${mod.name} (${detected}). Review clock edge, reset polarity/cycles, latency, enable and "behavior" (the expected results), then run "DV: Generate Testbench".${loose.length ? ' Tip: keep the RTL in design/ (next to tb_sv/, uvm/ and testplan/).' : ''}`, ...acts).then(async x => {
       if (x === 'Move RTL to design/') { await moveRtlToDesign(root, target, loose); if (tp.k === 'custom') vscode.commands.executeCommand('tenxDebug.dv.writeBehaviour'); else generate(); }
       else if (x === 'Write Expected Behaviour') vscode.commands.executeCommand('tenxDebug.dv.writeBehaviour');
       else if (x) generate();
@@ -219,11 +219,11 @@ function register(context) {
     let mode = cfg.mode || 'lightweight';
     if (!onlyPlan) {
       const m = await vscode.window.showQuickPick([
-        { label: 'Simple SV testbench', description: 'writes simple_sv_tb/ — directed + boundary + seeded random (Icarus / Questa / VCS / Verilator)', v: 'lightweight' },
-        { label: 'UVM', description: 'writes uvm_tb/ — agent, scoreboard, scenario sequences (Questa / VCS / Verilator)', v: 'uvm' },
-        { label: 'Both (SV + UVM)', description: 'simple_sv_tb/ and uvm_tb/, same scenario IDs', v: 'both' },
-        { label: 'cocotb (Python)', description: 'writes cocotb_simple_tb/ — same scenarios (Icarus / Verilator; Docker toolchain)', v: 'cocotb' },
-        { label: 'pyuvm (Python UVM)', description: 'writes pyuvm_tb/ — pyuvm @pyuvm.test() classes, same scenarios', v: 'pyuvm' },
+        { label: 'Simple SV testbench', description: 'writes tb_sv/ — directed + boundary + seeded random (Icarus / Questa / VCS / Verilator)', v: 'lightweight' },
+        { label: 'UVM', description: 'writes uvm/ — tb_top + components/, sequences/, tests/, sim/ (Questa / VCS / Verilator)', v: 'uvm' },
+        { label: 'Both (SV + UVM)', description: 'tb_sv/ and uvm/, same scenario IDs', v: 'both' },
+        { label: 'cocotb (Python)', description: 'writes tb_cocotb/ — same scenarios, cocotb-coverage (Icarus / Verilator; Docker toolchain)', v: 'cocotb' },
+        { label: 'pyuvm (Python UVM)', description: 'writes pyuvm/ — full pyuvm env (components/, sequences/, tests/) mirroring uvm/', v: 'pyuvm' },
         { label: 'All: SV + UVM + cocotb + pyuvm', description: 'every testbench folder, same scenarios and requirements', v: 'all' }
       ], { placeHolder: 'Testbench mode — each mode writes its own folder' });
       if (!m) return;
@@ -251,7 +251,7 @@ function register(context) {
     if (files.xlsx) out.appendLine(`[generate] Excel test plan: ${files.xlsx}`);
     if (files.xlsxError) out.appendLine(`[generate] testplan.xlsx not written: ${files.xlsxError}`);
     if (files.movedPlan) out.appendLine('[layout] the test plan is now in testplan/ (testplan.yaml + testplan.xlsx)');
-    if (files.retiredUvm && files.retiredUvm.length) out.appendLine(`[layout] UVM files are now in uvm_tb/tb, agent, sequences, env, tests, scripts; the old flat copies (${files.retiredUvm.length}) are in uvm_tb/_old_flat_layout/`);
+    if (files.retiredUvm && files.retiredUvm.length) out.appendLine(`[layout] UVM files are now in uvm/ (tb_top.sv at the root, plus components, sequences, tests, sim); the old flat copies (${files.retiredUvm.length}) are in uvm/_old_flat_layout/`);
     vscode.window.showInformationMessage(`${onlyPlan ? 'Test plan' : 'Testbench'} generated (${files.length} file(s))${files.xlsx ? ' + ' + path.basename(files.xlsx) : ''}.`, 'Open test plan', ...(files.xlsx ? ['View Excel plan', 'Open in Excel'] : []), 'Run Regression').then(x => {
       if (x === 'View Excel plan') vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(files.xlsx), 'tenxDebug.xlsxViewer');
       if (x === 'Open test plan') vscode.window.showTextDocument(vscode.Uri.file(require('./layout').planYaml(root)));
@@ -925,7 +925,7 @@ const b = document.createElement('button'); b.textContent = 'Open in browser'; b
       const inWs = (vscode.workspace.workspaceFolders || []).some(f => r.root.toLowerCase().startsWith(f.uri.fsPath.toLowerCase()));
       const acts = r.runnable ? ['Run Regression'] : ['Write Expected Behaviour'];
       if (!inWs) acts.push('Open Folder');
-      const a = await vscode.window.showInformationMessage(`${pick.d.name}: RTL, SPEC.md and testbenches are ready (template ${r.template}).${!r.runnable ? ' This design needs its expected behaviour written (its self-check testbench is in simple_sv_tb/selfcheck/).' : r.template === 'custom' ? ' Its expected behaviour was written from SPEC.md.' : ''}`, ...acts);
+      const a = await vscode.window.showInformationMessage(`${pick.d.name}: RTL, SPEC.md and testbenches are ready (template ${r.template}).${!r.runnable ? ' This design needs its expected behaviour written (its self-check testbench is in tb_sv/selfcheck/).' : r.template === 'custom' ? ' Its expected behaviour was written from SPEC.md.' : ''}`, ...acts);
       if (a === 'Run Regression') vscode.commands.executeCommand('tenxDebug.dv.runRegression');
       else if (a === 'Write Expected Behaviour') vscode.commands.executeCommand('tenxDebug.dv.writeBehaviour');
       else if (a === 'Open Folder') vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(r.root), { forceNewWindow: false });

@@ -111,7 +111,7 @@ function writeFiles(files) {
   // project root and DUT name: from the list itself, so a filtered copy of it (the extension's pick list) works too
   const any = files.find(f => f.abs && f.path);
   const root = files.root || (any ? any.abs.slice(0, any.abs.length - any.path.length).replace(/[\\/]+$/, '') : null);
-  const pkg = files.find(f => /^(uvm_tb|uvm)\/[^/]+_pkg\.sv$/.test(f.path));
+  const pkg = files.find(f => /^(uvm_tb|uvm)\/(?:components\/)?[^/]+_pkg\.sv$/.test(f.path));
   const top = files.top || (pkg ? path.basename(pkg.path).replace(/_pkg\.sv$/, '') : null);
   if (root) {
     if (L.retireOldPlan(root)) files.movedPlan = true;                                         // old layout: plan now in testplan/

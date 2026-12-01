@@ -32,7 +32,7 @@ chk "uvm: sources present"         test -f "${UVM_HOME:-/opt/uvm}/src/uvm_pkg.sv
 chk "yosys: synthesis"             sh -c 'yosys -q -p "read_verilog -sv counter.sv; synth -top counter; stat" >/dev/null'
 chk "symbiyosys: available"        sh -c 'sby --help >/dev/null'
 chk "ghdl: available"              sh -c 'ghdl --version >/dev/null'
-chk "cocotb: python import"        sh -c 'python -c "import cocotb, pyuvm" && cocotb-config --libpython >/dev/null'
+chk "cocotb: python import"        sh -c 'python -c "import cocotb, pyuvm, cocotb_coverage" && cocotb-config --libpython >/dev/null'
 chk "make: available"              sh -c 'make --version >/dev/null'
 chk "version record"               test -s /etc/tenx-eda-tools.json
 

@@ -48,7 +48,7 @@ A mod-10 counter on QuestaSim, from RTL to a verified block. Each picture is a f
 **Step by step:**
 
 1. **Select the DUT** (`Ctrl+Alt+U`). The extension parses the RTL, lists the ports with their widths and directions, and identifies the clock and reset (edge, active level, sync/async). It then names the design type — here a *counter* — and shows *why* it decided that, so you can confirm or override before anything is generated.
-2. **Generate the testbenches** (`Ctrl+Alt+G`). From one reference model it writes four testbenches that share the same scenarios, requirement IDs and expected values: a self-checking SystemVerilog bench in `simple_sv_tb/`, a full UVM environment in `uvm_tb/`, a cocotb bench in `cocotb_simple_tb/`, and a pyuvm bench in `pyuvm_tb/`. Pick one mode or **All**. The test plan (`testplan/`) is written at the same time.
+2. **Generate the testbenches** (`Ctrl+Alt+G`). From one reference model it writes four testbenches that share the same scenarios, requirement IDs and expected values: a self-checking SystemVerilog bench in `tb_sv/`, a full UVM environment in `uvm/`, a cocotb bench in `tb_cocotb/`, and a pyuvm bench in `pyuvm/`. Pick one mode or **All**. The test plan (`testplan/`) is written at the same time.
 3. **Review the test plan.** `testplan/testplan.xlsx` opens inside VS Code: every requirement is linked to the scenarios that exercise it and the coverage bins that measure it. This is the contract the runs are checked against — read it before you run, not after.
 4. **Run the regression** (`Ctrl+Alt+R`). You are asked whether to run the full suite or a single test, and whether to record waveforms. Each *test × seed × config* runs in its own `runs/<run-id>/…` folder with its own log, `results.json` and `junit.xml`. By default a waveform is written only when a test fails, and the failing seed is re-run so the `.vcd` is reproducible.
 5. **Review the dashboard** (`Ctrl+Alt+D`). A test × seed grid shows pass rate, per-scenario checks, coverage and run time. Click any cell to open its log and waveform; `Ctrl+K` searches everything.
@@ -119,21 +119,22 @@ The mutation report scores how many planted bugs the tests catch, and explains s
 ![Mutation report with the mutation score and survivor explanation](images/demo/11-mutation.png)
 
 ### The generated UVM environment
-**DV: Generate Testbench → UVM** writes a complete, runnable environment in `uvm_tb/`, not a skeleton. Each piece is a real UVM class wired into the usual hierarchy:
+**DV: Generate Testbench → UVM** writes a complete, runnable environment in `uvm/` (`tb_top.sv` at the root, with `components/`, `sequences/`, `tests/` and `sim/`), not a skeleton. Each piece is a real UVM class wired into the usual hierarchy:
 
 | File | Role |
 |---|---|
-| `tb/<dut>_if.sv` | **Interface** — the DUT's pins as a clocked `virtual interface`, shared through the `config_db` |
-| `agent/<dut>_seq_item.sv` | **Sequence item** — one transaction (the stimulus/response fields) |
+| `components/<dut>_if.sv` | **Interface** — the DUT's pins as a clocked `virtual interface`, shared through the `config_db` |
+| `components/<dut>_seq_item.sv` | **Sequence item** — one transaction (the stimulus/response fields) |
 | `sequences/<dut>_sequences.sv` | **Sequences** — the scenarios turned into randomised stimulus (smoke, boundary, random…) |
-| `agent/<dut>_sequencer.sv` | **Sequencer** — hands items from the sequences to the driver |
-| `agent/<dut>_driver.sv` | **Driver** — drives each item onto the interface pins with the right timing |
-| `agent/<dut>_monitor.sv` | **Monitor** — samples the pins and rebuilds transactions for checking and coverage |
-| `env/<dut>_scoreboard.sv` | **Scoreboard** — compares what the monitor saw against the shared reference model |
-| `env/<dut>_coverage.sv` | **Coverage** — covergroups for the same bins as the test plan |
-| `agent/<dut>_env.sv`, `agent/<dut>_agent.sv` | **Agent / env** — assemble sequencer + driver + monitor + scoreboard + coverage |
+| `components/<dut>_sequencer.sv` | **Sequencer** — hands items from the sequences to the driver |
+| `components/<dut>_driver.sv` | **Driver** — drives each item onto the interface pins with the right timing |
+| `components/<dut>_monitor.sv` | **Monitor** — samples the pins and rebuilds transactions for checking and coverage |
+| `components/<dut>_scoreboard.sv` | **Scoreboard** — compares what the monitor saw against the shared reference model |
+| `components/<dut>_coverage.sv` | **Coverage** — covergroups for the same bins as the test plan |
+| `components/<dut>_env.sv`, `components/<dut>_agent.sv` | **Agent / env** — assemble sequencer + driver + monitor + scoreboard + coverage |
 | `tests/<dut>_tests.sv` | **Tests** — one `uvm_test` per scenario, same names as the SV and cocotb benches |
-| `tb/tb_top.sv`, `<dut>_pkg.sv` | **Top + package** — clock/reset, DUT instance, and the package that ties it together |
+| `tb_top.sv`, `components/<dut>_pkg.sv` | **Top + package** — clock/reset, DUT instance, and the package that ties it together |
+| `sim/` | **Run scripts** — `run.do`, Makefile, `run.sh`, `run.bat` (Questa) |
 
 Run it with **DV: Run Regression** (or `dvflow uvm --sim questa|vcs|verilator`). Because the driver, monitor and scoreboard share the one reference model, the UVM result matches the SV and cocotb results scenario for scenario.
 
@@ -150,10 +151,10 @@ my_block/
 ├── dvflow.json          DUT, clock/reset, expected behaviour
 ├── design/              your RTL
 ├── testplan/            testplan.yaml + testplan.xlsx
-├── simple_sv_tb/        self-checking SV testbench
-├── uvm_tb/              tb/ agent/ sequences/ env/ tests/ scripts/
-├── cocotb_simple_tb/    cocotb (Python) testbench
-├── pyuvm_tb/            pyuvm (Python UVM) testbench
+├── tb_sv/               self-checking SV testbench
+├── uvm/                 tb_top.sv + components/ sequences/ tests/ sim/
+├── tb_cocotb/           cocotb (Python) testbench
+├── pyuvm/               pyuvm (Python UVM): components/ sequences/ tests/
 └── runs/<run-id>/       logs, waves, results.json, junit.xml, dashboard
 ```
 

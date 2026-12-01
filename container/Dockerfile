@@ -9,7 +9,7 @@
 #   GHDL 4.1.0               VHDL simulation
 #   Yosys 0.33 + SymbiYosys  synthesis / schematics, formal (z3, boolector)
 #   gtkwave CLI tools        fst2vcd / vcd2fst (the waveform viewer is in the extension)
-#   Python 3.12 venv         cocotb 2.1.0, cocotb-bus, pyuvm 5.0.0, pytest, pyyaml
+#   Python 3.12 venv         cocotb 2.1.0, cocotb-bus, cocotb-coverage 1.1.0, pyuvm 5.0.0, pytest, pyyaml
 #   make, g++, git, ccache
 #
 # Every input is pinned (base images by digest, apt packages by version from the Ubuntu snapshot archive, UVM by
@@ -90,7 +90,7 @@ RUN Y=$(yosys -V | sed -n 's/^Yosys \([0-9.]*\).*/\1/p') \
 
 # Python utilities (pinned)
 RUN python3 -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir cocotb==2.1.0 cocotb-bus==0.3.0 pyuvm==5.0.0 pytest==9.2.0 pyyaml==6.0.4 \
+ && /opt/venv/bin/pip install --no-cache-dir cocotb==2.1.0 cocotb-bus==0.3.0 cocotb-coverage==1.1.0 pyuvm==5.0.0 pytest==9.2.0 pyyaml==6.0.4 \
  && /opt/venv/bin/cocotb-config --libpython >/dev/null   # cocotb embeds Python in the simulator: needs libpython (python3-dev)
 
 ENV PATH=/opt/venv/bin:${PATH} \
@@ -122,6 +122,7 @@ tools = {
   "fst2vcd": v("command -v fst2vcd"),
   "python": v("/opt/venv/bin/python --version"),
   "cocotb": v("/opt/venv/bin/python -c 'import cocotb;print(\"cocotb\",cocotb.__version__)'"),
+  "cocotb-coverage": v("/opt/venv/bin/pip show cocotb-coverage | sed -n 's/^Version: /cocotb-coverage /p'"),
   "pyuvm": v("/opt/venv/bin/pip show pyuvm | sed -n 's/^Version: /pyuvm /p'"),
   "make": v("make --version | head -1"),
 }

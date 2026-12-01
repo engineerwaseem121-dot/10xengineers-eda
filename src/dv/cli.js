@@ -14,7 +14,7 @@
  *   dvflow generate --mode cocotb|pyuvm|all   ·   dvflow cocotb|pyuvm [--sim icarus|verilator] [--tests a,b] [--seed 1] [--cov both|code|functional] (code coverage needs Verilator)
  *   seeds (run / regress / uvm / cocotb / pyuvm): --seeds 7 | 1,5,9 | 0:100 | 0:100:10 | "random 50" | "1,2,10:20,random 5"
  *   dvflow init     --file <rtl.sv> [--top m] [--mode all]   one step from an RTL file to dvflow.json + every testbench
- *   Folders: simple_sv_tb/ · uvm_tb/ · cocotb_simple_tb/ · pyuvm_tb/  (legacy tb/, uvm/, cocotb/ still run)
+ *   Folders: tb_sv/ · uvm/ · tb_cocotb/ · pyuvm/  (legacy simple_sv_tb/, uvm_tb/, cocotb_simple_tb/, pyuvm_tb/, tb/, cocotb/ still run)
  *   dvflow signoff  [--steps lint,synth,lec,gls,formal] [--gls-sim icarus]   synthesis + gate-level sim + equivalence + formal proof
  *   dvflow mutate   [--sim icarus] [--max 40] [--tests a,b]   mutation testing: how many planted bugs does the testbench catch?
  *   dvflow toolchain [status|build|stop]   open-source tools in Docker  ·  --toolchain local|auto|container on any command
@@ -81,7 +81,7 @@ async function main() {
       if (files.xlsx) log(`A ${path.relative(root, files.xlsx)}  (Excel test plan)`);
       if (files.xlsxError) log(`testplan.xlsx not written: ${files.xlsxError}`);
       if (files.movedPlan) log('[layout] the test plan is now in testplan/ (testplan.yaml + testplan.xlsx)');
-    if (files.retiredUvm && files.retiredUvm.length) log(`[layout] UVM files are now in uvm_tb/tb, agent, sequences, env, tests, scripts; the old flat copies (${files.retiredUvm.length}) are in uvm_tb/_old_flat_layout/`);
+    if (files.retiredUvm && files.retiredUvm.length) log(`[layout] UVM files are now in uvm/ (tb_top.sv at the root, plus components, sequences, tests, sim); the old flat copies (${files.retiredUvm.length}) are in uvm/_old_flat_layout/`);
       return 0;
     }
     case 'build': { const r = await runner.regress(root, { sim: a.sim, configs: csv(a.config || a.configs), cov: a.cov, buildOnly: true, log, token, settings, override }); return r.builds.some(b => b.failed) ? 2 : 0; }

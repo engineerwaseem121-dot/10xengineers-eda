@@ -719,7 +719,7 @@ function register(context, h) {
   async function validateTb(uri) {
     const dir = await pickTbDir(uri);
     if (!dir) return;
-    // every SV file of the environment, sub-folders included (tb/, agent/, sequences/, env/, tests/); paths relative to dir
+    // every SV file of the environment, sub-folders included (components/, sequences/, tests/, sim/); paths relative to dir
     const walkSv = (d, rel, depth) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => {
       if (e.isDirectory()) return depth < 3 && !/^(work|obj_dir|_old_flat_layout|node_modules|\..*)$/.test(e.name) ? walkSv(path.join(d, e.name), rel + e.name + '/', depth + 1) : [];
       return /\.(sv|svh|v)$/i.test(e.name) ? [rel + e.name] : [];

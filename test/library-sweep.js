@@ -54,7 +54,7 @@ for (const d of designs) {
     if (init.status !== 0 || !pcfg) { r.run = 'INIT ERROR'; r.detail = (init.stdout + init.stderr).split('\n').filter(l => /error|cannot|needs/i.test(l)).slice(0, 2).join(' ').slice(0, 220); }
     else if (pcfg.template === 'custom' && !written) {
       r.run = 'needs behaviour';
-      r.detail = (pcfg.note || (d.meta.sequential ? 'clocked custom design: expected behaviour (model_step) not written yet; its self-check is in simple_sv_tb/selfcheck/' : 'expected behaviour not written yet')).slice(0, 200);
+      r.detail = (pcfg.note || (d.meta.sequential ? 'clocked custom design: expected behaviour (model_step) not written yet; its self-check is in tb_sv/selfcheck/' : 'expected behaviour not written yet')).slice(0, 200);
     } else {
       const t0 = Date.now();
       const reg = runCli(['regress', '--sim', sim, '--seeds', '1:2', '--root', proj], 900000);

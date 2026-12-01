@@ -24,6 +24,7 @@ The image `ghcr.io/engineerwaseem121-dot/eda-tools` bundles the open-source prog
 | Python | 3.12.3 | PSF-2.0 | https://www.python.org |
 | cocotb | 2.1.0 | BSD-3-Clause | https://github.com/cocotb/cocotb |
 | cocotb-bus | 0.3.0 | BSD-3-Clause | https://github.com/cocotb/cocotb-bus |
+| cocotb-coverage | 1.1.0 | BSD-3-Clause | https://github.com/mciepluc/cocotb-coverage |
 | pyuvm | 5.0.0 | Apache-2.0 | https://github.com/pyuvm/pyuvm |
 | pytest | 9.2.0 | MIT | https://github.com/pytest-dev/pytest |
 | PyYAML | 6.0.4 | MIT | https://github.com/yaml/pyyaml |

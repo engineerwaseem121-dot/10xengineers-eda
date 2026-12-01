@@ -53,7 +53,7 @@ function publish(root, cfg, o) {
     waves: o.runs.some(r => r.waves), coverage: { code: !!(o.codeCov && (!o.covModes || o.covModes.code)), functional: !o.covModes || o.covModes.functional, mode: o.covModes ? (o.covModes.code && o.covModes.functional ? 'both' : o.covModes.code ? 'code' : o.covModes.functional ? 'functional' : 'none') : 'functional', assertions: false },
     capabilities: Object.assign({}, caps, (o.kind === 'cocotb' || o.kind === 'pyuvm') ? { simulator_covergroups: 'unsupported' } : {}), unsupported: [], scenarioFilter: null, host: require('os').hostname(),
     request: { sim: o.simId, suite: o.kind, tests: [...new Set(o.runs.map(r => r.test))] }, codeCov: o.codeCov || null,
-    testbench: o.kind === 'uvm' ? 'UVM testbench (uvm_tb/)' : o.kind === 'pyuvm' ? 'pyuvm testbench (pyuvm_tb/)' : 'cocotb testbench (cocotb_simple_tb/)'
+    testbench: o.kind === 'uvm' ? 'UVM testbench (uvm/)' : o.kind === 'pyuvm' ? 'pyuvm testbench (pyuvm/)' : 'cocotb testbench (tb_cocotb/)'
   };
   // cocotb/pyuvm do not sample covergroup bins in the log, but they do print which scenarios ran. Attribute the
   // functional bins to the scenarios each run actually executed (the same idea UVM uses for scenarios), so these

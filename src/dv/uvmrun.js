@@ -1,6 +1,6 @@
 'use strict';
 /*
- * UVM testbench runner: compiles and runs the generated uvm_tb/ (or legacy uvm/) environment on a chosen simulator.
+ * UVM testbench runner: compiles and runs the generated uvm/ (or legacy uvm_tb/) environment on a chosen simulator.
  *   questa     validated compile (vlog/vsim, built-in UVM)
  *   vcs        -ntb_opts uvm (built-in UVM)                       — unvalidated
  *   verilator  experimental: needs Verilator >= 5 and UVM sources (UVM_HOME or ~/.dvflow/simulators.json verilator.uvm_home)

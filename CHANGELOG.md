@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+- **Four testbench folders.** Generate Testbench now writes `tb_sv/` (pure SystemVerilog), `tb_cocotb/` (the same scenarios in cocotb), `uvm/` (SystemVerilog UVM) and `pyuvm/` (the same UVM shape in Python). Older folder names (`simple_sv_tb/`, `uvm_tb/`, `cocotb_simple_tb/`, `pyuvm_tb/`, and the pre-0.20 `tb/` / `cocotb/`) are still found and can still be run.
+- **UVM layout matches a hand-written project.** `tb_top.sv` and `files.f` sit at the `uvm/` root. Building blocks (package, interface, driver, monitor, agent, scoreboard, coverage) are in `components/`, stimulus in `sequences/`, tests in `tests/`, and Questa scripts in `sim/`.
+- **pyuvm is a real UVM environment.** `pyuvm/` follows the same folders as `uvm/`: `components/` (seq item, driver, monitor, agent, scoreboard, coverage, env), `sequences/`, and `tests/` with one `@pyuvm.test()` per test. The reference model is the same one the cocotb flow uses.
+- **cocotb-coverage for the Python flows.** cocotb and pyuvm sample functional coverage with the `cocotb-coverage` library (`CoverPoint` / `CoverCross`) and print `DVFLOW_FUNCCOV`. If the package is not installed, coverage is a no-op and the existing scenario bins still apply. The Docker image installs `cocotb-coverage` on the next image build.
+
 ## 0.24.0
 - **Sequential custom reference models.** A design described as *state + reset + next-state + output checks* now drives the same expression engine used for combinational blocks, so SystemVerilog, UVM, formal and cocotb reference models are all generated from one `behavior` spec (new `customSeqModel`). `expr` gained a variable-prefix option so state names resolve correctly in the generated models.
 - **Bus register-block identification.** APB / AXI4-Lite / Wishbone slaves (including timer-style peripherals) are now recognised as a *bus register block* and verified with bus transfers against the register map from the spec, instead of a generic counter/memory/pipeline model. Added a dedicated `bus_regs` template.

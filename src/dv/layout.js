@@ -7,82 +7,103 @@
  *     Makefile, dvflow.sh, dvflow.cmd
  *     design/                RTL ("DV: Select DUT" offers to move a loose RTL file here)
  *     testplan/              testplan.yaml (edited by you) + testplan.xlsx (results, rewritten by every run)
- *     simple_sv_tb/          self-checking SystemVerilog testbench  (legacy: tb/)
- *     uvm_tb/                UVM environment                       (legacy: uvm/)
- *       <top>_pkg.sv         package: includes everything below
- *       files.f              source list (RTL + testbench), compiled from uvm_tb/
- *       tb/                  tb_top.sv, <top>_if.sv, <top>_assertions.sv
- *       agent/               cfg, seq_item, sequencer, driver, monitor, agent
+ *     tb_sv/                 self-checking SystemVerilog testbench  (legacy: simple_sv_tb/, tb/)
+ *     uvm/                   UVM environment                        (legacy: uvm_tb/)
+ *       tb_top.sv            top-level testbench module
+ *       files.f              source list (RTL + testbench), compiled from uvm/
+ *       components/          pkg, interface, cfg, seq_item, sequencer, driver, monitor, agent, env, scoreboard, coverage
  *       sequences/           <top>_sequences.sv
- *       env/                 env, scoreboard, coverage
  *       tests/               <top>_tests.sv
- *       scripts/             run.do, Makefile, run.sh, run.bat (Questa)
- *     cocotb_simple_tb/      cocotb (Python) testbench              (legacy: cocotb/)
- *     pyuvm_tb/              pyuvm (Python UVM) testbench
+ *       sim/                 run.do, Makefile, run.sh, run.bat (Questa)
+ *     tb_cocotb/             cocotb (Python) testbench              (legacy: cocotb_simple_tb/, cocotb/)
+ *     pyuvm/                 pyuvm (Python UVM) testbench, same layout as uvm/ (legacy: pyuvm_tb/)
+ *       test_<top>.py        cocotb entry module (imports the pyuvm tests)
+ *       components/, sequences/, tests/, sim/
  *     runs/                  one folder per run
  *
- * Projects made by older versions (tb/, uvm/, cocotb/, flat uvm/) keep working:
- * every lookup falls back to the old place, and regenerating writes the new names.
+ * Projects made by older versions (tb/, uvm/, cocotb/, simple_sv_tb/, uvm_tb/, cocotb_simple_tb/, pyuvm_tb/)
+ * keep working: every lookup falls back to the old place, and regenerating writes the new names.
  */
 const fs = require('fs');
 const path = require('path');
 
 const PLAN_DIR = 'testplan';
-const UVM_SUBDIRS = ['tb', 'agent', 'sequences', 'env', 'tests', 'scripts'];
+// tb_top.sv + files.f live at the uvm/ root; everything else is grouped like a hand-written UVM project.
+const UVM_SUBDIRS = ['components', 'sequences', 'tests', 'sim'];
+/** pyuvm mirrors the UVM layout (Python modules); the cocotb Makefile stays at the pyuvm/ root. */
+const PYUVM_SUBDIRS = ['components', 'sequences', 'tests'];
 
 /** Canonical (new) folder names written by Generate Testbench. */
 const DIRS = {
-  simpleSv: 'simple_sv_tb',
-  uvm: 'uvm_tb',
-  cocotb: 'cocotb_simple_tb',
-  pyuvm: 'pyuvm_tb'
-};
-
-/** Pre-0.20 folder names still accepted for discovery and runs. */
-const LEGACY = {
-  simpleSv: 'tb',
+  simpleSv: 'tb_sv',
   uvm: 'uvm',
-  cocotb: 'cocotb'
+  cocotb: 'tb_cocotb',
+  pyuvm: 'pyuvm'
 };
 
-/** Prefer the new folder when it exists; else the legacy one; else the new name for writing. */
+/**
+ * Older folder names still accepted for discovery and runs (newest first):
+ *   simpleSv: 0.20–0.24 'simple_sv_tb', pre-0.20 'tb'
+ *   cocotb:   0.20–0.24 'cocotb_simple_tb', pre-0.20 'cocotb'
+ *   uvm:      0.20–0.24 'uvm_tb' (pre-0.20 flat 'uvm' is the same as the new canonical name)
+ *   pyuvm:    0.20–0.24 'pyuvm_tb'
+ */
+const LEGACY = {
+  simpleSv: ['simple_sv_tb', 'tb'],
+  uvm: ['uvm_tb'],
+  cocotb: ['cocotb_simple_tb', 'cocotb'],
+  pyuvm: ['pyuvm_tb']
+};
+
+/** Prefer the new folder when it exists; else the newest legacy one that exists; else the new name for writing. */
 function resolveDir(root, kind) {
-  const neu = DIRS[kind], old = LEGACY[kind];
+  const neu = DIRS[kind];
   if (neu && fs.existsSync(path.join(root, neu))) return neu;
-  if (old && fs.existsSync(path.join(root, old))) return old;
+  for (const old of LEGACY[kind] || []) if (fs.existsSync(path.join(root, old))) return old;
   return neu;
+}
+
+/** Does the new or any legacy folder for `kind` (optionally a file inside it) exist? */
+function existsIn(root, kind, tail) {
+  const names = [DIRS[kind], ...(LEGACY[kind] || [])];
+  return names.some(n => n && fs.existsSync(path.join(root, tail ? path.join(n, tail) : n)));
 }
 
 function simpleSvDir(root) { return resolveDir(root, 'simpleSv'); }
 function uvmDir(root) { return resolveDir(root, 'uvm'); }
 function cocotbDir(root) { return resolveDir(root, 'cocotb'); }
-function pyuvmDir(root) { return DIRS.pyuvm; }
+function pyuvmDir(root) { return resolveDir(root, 'pyuvm'); }
 
 function hasSimpleSv(root) {
-  return fs.existsSync(path.join(root, DIRS.simpleSv)) || fs.existsSync(path.join(root, LEGACY.simpleSv));
+  return existsIn(root, 'simpleSv');
 }
 function hasUvm(root) {
-  return fs.existsSync(path.join(root, DIRS.uvm, 'files.f')) || fs.existsSync(path.join(root, LEGACY.uvm, 'files.f'));
+  return existsIn(root, 'uvm', 'files.f');
 }
 function hasCocotb(root) {
-  return fs.existsSync(path.join(root, DIRS.cocotb, 'Makefile')) || fs.existsSync(path.join(root, LEGACY.cocotb, 'Makefile'));
+  return existsIn(root, 'cocotb', 'Makefile');
 }
 function hasPyuvm(root) {
-  return fs.existsSync(path.join(root, DIRS.pyuvm, 'Makefile'));
+  return existsIn(root, 'pyuvm', 'Makefile');
 }
 function hasAnyTb(root) {
   return hasSimpleSv(root) || hasUvm(root) || hasCocotb(root) || hasPyuvm(root);
 }
 
-/** generated UVM file -> sub-folder of uvm_tb/ ('' = uvm_tb/ itself) */
+/**
+ * generated UVM file -> sub-folder of uvm/ ('' = uvm/ root).
+ * Layout: tb_top.sv + files.f + README.md at the root; all UVM building blocks in components/;
+ * stimulus in sequences/; test classes in tests/; Questa run scripts in sim/.
+ */
 function uvmSub(file, top) {
   const b = path.basename(file);
-  if (b === 'tb_top.sv' || b === top + '_if.sv' || b === top + '_assertions.sv') return 'tb';
-  if (['_cfg.sv', '_seq_item.sv', '_sequencer.sv', '_driver.sv', '_monitor.sv', '_agent.sv'].some(s => b === top + s)) return 'agent';
+  if (b === 'tb_top.sv' || b === 'files.f' || b === 'README.md') return '';
   if (b === top + '_sequences.sv') return 'sequences';
-  if (['_env.sv', '_scoreboard.sv', '_coverage.sv'].some(s => b === top + s)) return 'env';
   if (b === top + '_tests.sv') return 'tests';
-  if (['run.do', 'Makefile', 'run.sh', 'run.bat'].includes(b)) return 'scripts';
+  if (['run.do', 'Makefile', 'run.sh', 'run.bat'].includes(b)) return 'sim';
+  // everything else (pkg, interface, cfg, seq_item, sequencer, driver, monitor, agent, env, scoreboard, coverage, assertions)
+  if (b === top + '_if.sv' || b === top + '_assertions.sv' || b === top + '_pkg.sv') return 'components';
+  if (['_cfg.sv', '_seq_item.sv', '_sequencer.sv', '_driver.sv', '_monitor.sv', '_agent.sv', '_env.sv', '_scoreboard.sv', '_coverage.sv'].some(s => b === top + s)) return 'components';
   return '';
 }
 
@@ -119,7 +140,7 @@ function uvmPath(root, top, file) {
  */
 function retireFlatUvm(root, top) {
   const dir = path.join(root, uvmDir(root));
-  if (!fs.existsSync(path.join(dir, 'tb', 'tb_top.sv'))) return [];
+  if (!fs.existsSync(path.join(dir, 'components', top + '_pkg.sv'))) return [];
   const moved = [];
   for (const f of fs.readdirSync(dir)) {
     const p = path.join(dir, f);
@@ -132,9 +153,29 @@ function retireFlatUvm(root, top) {
   return moved;
 }
 
+/* ---------------- pyuvm (mirrors the UVM layout, Python modules) */
+/** generated pyuvm file -> sub-folder of pyuvm/ ('' = pyuvm/ itself, the cocotb entry module + Makefile) */
+function pyuvmSub(file, top) {
+  const b = path.basename(file);
+  if (b === `test_${top}.py` || b === 'Makefile' || b === 'README.md' || b === 'conftest.py') return '';
+  if (b === `${top}_model.py` || b === `${top}_harness.py`) return 'tb';
+  if ([`${top}_seq_item.py`, `${top}_driver.py`, `${top}_monitor.py`, `${top}_agent.py`].includes(b)) return 'agent';
+  if (b === `${top}_sequences.py`) return 'sequences';
+  if ([`${top}_env.py`, `${top}_scoreboard.py`, `${top}_coverage.py`].includes(b)) return 'env';
+  if (b === `${top}_tests.py`) return 'tests';
+  return '';
+}
+/** the module that holds the @pyuvm.test() classes (pyuvm/tests/<top>_tests.py), new layout preferred */
+function pyuvmTestsPath(root, top) {
+  const base = pyuvmDir(root);
+  const nw = path.join(root, base, 'tests', `${top}_tests.py`);
+  const flat = path.join(root, base, `test_${top}.py`);   // 0.20–0.24 single-file layout
+  return fs.existsSync(nw) ? nw : flat;
+}
+
 module.exports = {
-  PLAN_DIR, UVM_SUBDIRS, DIRS, LEGACY,
-  resolveDir, simpleSvDir, uvmDir, cocotbDir, pyuvmDir,
+  PLAN_DIR, UVM_SUBDIRS, PYUVM_SUBDIRS, DIRS, LEGACY,
+  resolveDir, existsIn, simpleSvDir, uvmDir, cocotbDir, pyuvmDir,
   hasSimpleSv, hasUvm, hasCocotb, hasPyuvm, hasAnyTb,
-  uvmSub, planYaml, planXlsx, planYamlRel, retireOldPlan, uvmPath, retireFlatUvm
+  uvmSub, pyuvmSub, pyuvmTestsPath, planYaml, planXlsx, planYamlRel, retireOldPlan, uvmPath, retireFlatUvm
 };

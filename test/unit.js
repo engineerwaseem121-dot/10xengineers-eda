@@ -422,21 +422,21 @@ t('waves: default is "only failing runs"; 1 = all; 0 = none', () => {
 });
 
 console.log('Project layout');
-t('UVM files go to tb / agent / sequences / env / tests / scripts', () => {
+t('UVM files go to components / sequences / tests / sim (tb_top at the root)', () => {
   const L = R('src/dv/layout.js');
   const s = f => L.uvmSub(f, 'fifo');
-  assert.strictEqual(s('tb_top.sv'), 'tb'); assert.strictEqual(s('fifo_if.sv'), 'tb');
-  assert.strictEqual(s('fifo_driver.sv'), 'agent'); assert.strictEqual(s('fifo_seq_item.sv'), 'agent');
+  assert.strictEqual(s('tb_top.sv'), ''); assert.strictEqual(s('files.f'), '');
+  assert.strictEqual(s('fifo_if.sv'), 'components'); assert.strictEqual(s('fifo_pkg.sv'), 'components');
+  assert.strictEqual(s('fifo_driver.sv'), 'components'); assert.strictEqual(s('fifo_seq_item.sv'), 'components');
   assert.strictEqual(s('fifo_sequences.sv'), 'sequences');
-  assert.strictEqual(s('fifo_scoreboard.sv'), 'env'); assert.strictEqual(s('fifo_coverage.sv'), 'env');
-  assert.strictEqual(s('fifo_tests.sv'), 'tests'); assert.strictEqual(s('run.do'), 'scripts');
-  assert.strictEqual(s('fifo_pkg.sv'), ''); assert.strictEqual(s('files.f'), '');
+  assert.strictEqual(s('fifo_scoreboard.sv'), 'components'); assert.strictEqual(s('fifo_coverage.sv'), 'components');
+  assert.strictEqual(s('fifo_tests.sv'), 'tests'); assert.strictEqual(s('run.do'), 'sim');
 });
 t('generated UVM environment uses the folders and a matching files.f', () => {
   const g = R('src/uvmgen.js').generate({ name: 'c', active: true, features: { questa: true, coverage: true, scoreboard: true }, dut: { name: 'c', ports: [port('clk', 'input', 1), port('rst_n', 'input', 1), port('d', 'input', 4), port('q', 'output', 4)] } });
   const k = Object.keys(g.files);
-  ['tb/tb_top.sv', 'tb/c_if.sv', 'agent/c_driver.sv', 'sequences/c_sequences.sv', 'env/c_env.sv', 'tests/c_tests.sv', 'scripts/run.do', 'c_pkg.sv', 'files.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
-  assert.ok(/\+incdir\+agent/.test(g.files['files.f']) && /^tb\/tb_top\.sv$/m.test(g.files['files.f']));
+  ['tb_top.sv', 'components/c_if.sv', 'components/c_driver.sv', 'sequences/c_sequences.sv', 'components/c_env.sv', 'tests/c_tests.sv', 'sim/run.do', 'components/c_pkg.sv', 'files.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
+  assert.ok(/\+incdir\+components/.test(g.files['files.f']) && /^tb_top\.sv$/m.test(g.files['files.f']));
   const flat = Object.keys(R('src/uvmgen.js').generate({ name: 'c', active: true, layout: 'flat', dut: { name: 'c', ports: [port('clk', 'input', 1), port('q', 'output', 4)] } }).files);
   assert.ok(flat.includes('c_driver.sv') && flat.includes('tb_top.sv'));
 });
@@ -452,28 +452,35 @@ t('test plan path: testplan/ for new projects, the old root file until it is mig
 });
 t('TB folder names: new dirs for write, legacy still discovered', () => {
   const L = R('src/dv/layout.js'), os = require('os'), fs = require('fs');
-  assert.deepStrictEqual(L.DIRS, { simpleSv: 'simple_sv_tb', uvm: 'uvm_tb', cocotb: 'cocotb_simple_tb', pyuvm: 'pyuvm_tb' });
+  assert.deepStrictEqual(L.DIRS, { simpleSv: 'tb_sv', uvm: 'uvm', cocotb: 'tb_cocotb', pyuvm: 'pyuvm' });
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lay2-'));
-  assert.strictEqual(L.simpleSvDir(d), 'simple_sv_tb');
-  assert.strictEqual(L.uvmDir(d), 'uvm_tb');
-  assert.strictEqual(L.cocotbDir(d), 'cocotb_simple_tb');
-  fs.mkdirSync(path.join(d, 'tb')); fs.mkdirSync(path.join(d, 'uvm')); fs.mkdirSync(path.join(d, 'cocotb'));
-  assert.strictEqual(L.simpleSvDir(d), 'tb');
+  assert.strictEqual(L.simpleSvDir(d), 'tb_sv');
   assert.strictEqual(L.uvmDir(d), 'uvm');
+  assert.strictEqual(L.cocotbDir(d), 'tb_cocotb');
+  assert.strictEqual(L.pyuvmDir(d), 'pyuvm');
+  fs.mkdirSync(path.join(d, 'tb')); fs.mkdirSync(path.join(d, 'uvm_tb')); fs.mkdirSync(path.join(d, 'cocotb')); fs.mkdirSync(path.join(d, 'pyuvm_tb'));
+  assert.strictEqual(L.simpleSvDir(d), 'tb');
+  assert.strictEqual(L.uvmDir(d), 'uvm_tb');
   assert.strictEqual(L.cocotbDir(d), 'cocotb');
-  assert.ok(L.hasSimpleSv(d) && !L.hasUvm(d)); // uvm without files.f
-  fs.writeFileSync(path.join(d, 'uvm', 'files.f'), '');
+  assert.strictEqual(L.pyuvmDir(d), 'pyuvm_tb');
+  assert.ok(L.hasSimpleSv(d) && !L.hasUvm(d)); // legacy uvm_tb without files.f
+  fs.writeFileSync(path.join(d, 'uvm_tb', 'files.f'), '');
   assert.ok(L.hasUvm(d));
+  fs.mkdirSync(path.join(d, 'tb_sv'));
+  assert.strictEqual(L.simpleSvDir(d), 'tb_sv'); // new name wins when both exist
 });
-t('pyuvmgen wraps cocotb tests as @pyuvm.test() classes', () => {
-  const { toPyuvm } = R('src/dv/pyuvmgen.js');
-  const src = 'import cocotb\nfrom cocotb.triggers import RisingEdge\n\n@cocotb.test()\nasync def smoke(dut):\n    await RisingEdge(dut.clk)\n\n@cocotb.test()\nasync def random(dut):\n    pass\n';
-  const out = toPyuvm(src, 'dut');
-  assert.ok(/import pyuvm/.test(out) && /from pyuvm import \*/.test(out));
-  assert.ok(/async def _body_smoke\(dut\):/.test(out));
-  assert.ok(/@pyuvm\.test\(\)\s*\nclass smoke\(uvm_test\):/.test(out));
-  assert.ok(/@pyuvm\.test\(\)\s*\nclass random\(uvm_test\):/.test(out));
-  assert.ok(/await _body_smoke\(cocotb\.top\)/.test(out));
+t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
+  const os = require('os'), fs = require('fs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pyu-'));
+  fs.writeFileSync(path.join(d, 'adder.sv'), 'module adder(input [3:0] a, b, input cin, output [3:0] sum, output cout);\n  assign {cout, sum} = a + b + cin;\nendmodule\n');
+  const cfg = { template: 'adder', dut: { top: 'adder', files: ['adder.sv'], incdirs: [], params: {} }, behavior: {}, clock: { name: 'clk', edge: 'posedge', period_ns: 10 }, reset: { name: '' }, ports: { cin: 'cin', a: 'a', b: 'b', sum: 'sum', cout: 'cout' }, options: { random_iterations: 20 }, tests: ['smoke', 'random'] };
+  const g = R('src/dv/pyuvmgen.js').generate(d, cfg);
+  const k = Object.keys(g.files);
+  ['pyuvm/test_adder.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
+  assert.ok(/@pyuvm\.test\(\)/.test(g.files['pyuvm/tests/adder_tests.py']));
+  assert.ok(/class adder_smoke_seq/.test(g.files['pyuvm/sequences/adder_sequences.py']));
+  assert.ok(/cov_sample/.test(g.files['pyuvm/components/adder_model.py']));
+  assert.ok(/CoverPoint/.test(g.files['pyuvm/components/adder_model.py']));
 });
 
 const E = R('src/dv/expr.js');
