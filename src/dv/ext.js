@@ -388,7 +388,11 @@ function register(context) {
     const bad = res.runs.find(r => r.status !== 'PASS');
     (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`cocotb ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
       if (a === 'Open Dashboard') openDashboard(root, res.runId);
-      if (a === 'Open Test File') vscode.window.showTextDocument(vscode.Uri.file(path.join(root, require('./layout').cocotbDir(root), `test_${cfg.dut.top}.py`)));
+      if (a === 'Open Test File') {
+        const base = path.join(root, require('./layout').cocotbDir(root));
+        const neu = path.join(base, `tb_${cfg.dut.top}.py`);
+        vscode.window.showTextDocument(vscode.Uri.file(fs.existsSync(neu) ? neu : path.join(base, `test_${cfg.dut.top}.py`)));
+      }
     });
     return res;
   }
@@ -419,7 +423,11 @@ function register(context) {
     const bad = res.runs.find(r => r.status !== 'PASS');
     (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`pyuvm ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
       if (a === 'Open Dashboard') openDashboard(root, res.runId);
-      if (a === 'Open Test File') vscode.window.showTextDocument(vscode.Uri.file(path.join(root, require('./layout').DIRS.pyuvm, `test_${cfg.dut.top}.py`)));
+      if (a === 'Open Test File') {
+        const base = path.join(root, require('./layout').pyuvmDir(root));
+        const neu = path.join(base, 'tb_top.py');
+        vscode.window.showTextDocument(vscode.Uri.file(fs.existsSync(neu) ? neu : path.join(base, `test_${cfg.dut.top}.py`)));
+      }
     });
     return res;
   }

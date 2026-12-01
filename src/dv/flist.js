@@ -1,58 +1,57 @@
 'use strict';
 /*
- * File lists shared by tb_sv/, uvm/, tb_cocotb/ and pyuvm/.
+ * One RTL list for every testbench.
  *
- *   <project>/design.f     RTL. One path per line, relative to the project. Add a file here.
- *   <tb>/design.f          the same RTL, paths relative to that folder (refreshed from ../design.f)
- *   <tb>/tb.f              that testbench's own files
- *   <tb>/files.f           -f design.f and -f tb.f, so one -f still compiles everything
+ *   design/design.f     RTL. One path per line, relative to design/. Add a file here.
+ *   <tb>/tb.f           that testbench only. Paths relative to the testbench folder.
+ *   <tb>/sim/Makefile   builds that testbench. Output goes to <tb>/sim/out/.
  *
- * Simulators are invoked with the testbench folder as the working directory, so paths inside
- * <tb>/design.f and <tb>/tb.f are relative to that folder. Cocotb/pyuvm Makefiles do not list
- * sources; they read ../design.f through read_design.py.
+ * A file that sits in the project root is treated as design/<file>. The write step moves it.
+ * Makefiles read design.f and tb.f directly. There is no read_design.py and no per-testbench design.f.
  */
 const fs = require('fs');
 const path = require('path');
 
-const HEADER_DESIGN = '// Design sources. Add one RTL path per line (relative to the project). Do not add sources to a Makefile.';
+const DESIGN_DIR = 'design';
+const HEADER_DESIGN = '// Design sources. One path per line, relative to this folder (design/). Add a file here, not in a Makefile.';
 const HEADER_TB = '// Testbench sources for this folder. Paths are relative to this folder.';
-const HEADER_ALL = '// Compiles the design and the testbench. Add RTL in ../design.f (or ./design.f at the project root) — not in the Makefile.';
 
 function norm(p) { return String(p).replace(/\\/g, '/'); }
 
 function isAbs(p) {
-  return p.startsWith('/') || p.startsWith('../') || /^[A-Za-z]:/.test(p);
+  return p.startsWith('/') || /^[A-Za-z]:/.test(p);
 }
 
-/** prefix a project-relative path so it works from a testbench subfolder (`../design/a.sv`) */
-function joinRel(prefix, p) {
+/** A root-level RTL path is stored under design/. A path that already has a directory stays. */
+function settleFile(p) {
   const n = norm(p);
-  if (!n || isAbs(n)) return n;
-  if (n === '.') return prefix || '.';
-  return prefix ? prefix.replace(/\/$/, '') + '/' + n : n;
+  if (!n || n.includes('/')) return n;
+  return DESIGN_DIR + '/' + n;
+}
+
+function settleFiles(files) { return (files || []).map(settleFile); }
+
+/** Path as it is written in design/design.f (relative to design/). */
+function relToDesign(projectPath) {
+  const n = norm(projectPath);
+  if (n === DESIGN_DIR) return '.';
+  if (n.startsWith(DESIGN_DIR + '/')) return n.slice(DESIGN_DIR.length + 1);
+  if (isAbs(n) || n.startsWith('../')) return n;
+  return '../' + n;
 }
 
 function parse(text) {
   const incdirs = [], files = [];
   for (const line of String(text).split(/\r?\n/)) {
-    const s = line.trim();
+    let s = line.trim();
     if (!s || s.startsWith('//') || s.startsWith('#')) continue;
-    if (s.startsWith('-f ')) continue;
+    const slash = s.indexOf('//');
+    if (slash >= 0) s = s.slice(0, slash).trim();
+    if (!s || s.startsWith('-f ')) continue;
     if (s.startsWith('+incdir+')) incdirs.push(s.slice(8));
     else files.push(s);
   }
   return { incdirs, files };
-}
-
-/** Rewrite a project-root design.f so its paths work from a subfolder (`prefix` is usually `..`). */
-function retarget(text, prefix) {
-  const parsed = parse(text);
-  const lines = [
-    '// Refreshed from ../design.f. Add RTL there (one path per line), not in the Makefile.',
-    ...parsed.incdirs.map(d => '+incdir+' + joinRel(prefix, d)),
-    ...parsed.files.map(f => joinRel(prefix, f))
-  ];
-  return lines.join('\n') + '\n';
 }
 
 function designText(files, incdirs) {
@@ -62,27 +61,19 @@ function designText(files, incdirs) {
   return lines.join('\n') + '\n';
 }
 
-/** design.f at the project root, including a +incdir for each RTL directory (so `include of a sibling works). */
+/** design/design.f from the DUT config. Paths are relative to design/. */
 function projectDesign(cfg) {
   const dut = (cfg && cfg.dut) || {};
-  const incs = [...(dut.incdirs || [])];
-  for (const f of dut.files || []) {
-    const n = norm(f);
-    const d = n.includes('/') ? n.slice(0, n.lastIndexOf('/')) : '';
-    if (d && !incs.includes(d)) incs.push(d);
+  const files = settleFiles(dut.files || []);
+  const incRel = [];
+  const addInc = d => { const r = relToDesign(d); if (r && !incRel.includes(r)) incRel.push(r); };
+  addInc(DESIGN_DIR);
+  for (const d of dut.incdirs || []) addInc(d);
+  for (const f of files) {
+    const d = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';
+    if (d) addInc(d);
   }
-  return designText(dut.files || [], incs);
-}
-
-/** design.f inside a testbench folder. `files` and `incdirs` are already relative to that folder. */
-function localDesign(files, incdirs) {
-  const lines = [
-    '// RTL for this testbench. Paths are relative to this folder.',
-    '// Add a new design file in ../design.f (one path per line, relative to the project). This copy is refreshed from there before a run.',
-    ...(incdirs || []).filter(Boolean).map(d => '+incdir+' + norm(d)),
-    ...(files || []).map(norm)
-  ];
-  return lines.join('\n') + '\n';
+  return designText(files.map(relToDesign), incRel);
 }
 
 function tbText(files, incdirs) {
@@ -92,92 +83,125 @@ function tbText(files, incdirs) {
   return lines.join('\n') + '\n';
 }
 
-/** One list that still compiles: nested -f, paths relative to the testbench folder. */
-function filesText(opts) {
-  const o = opts || {};
-  const lines = [o.includeTb === false
-    ? '// Verilog compile list. design.f is the RTL; tb.f lists the testbench files (Python, not passed to vlog).'
-    : HEADER_ALL];
-  if (o.includeDesign !== false) lines.push('-f design.f');
-  if (o.includeTb !== false) lines.push('-f tb.f');
-  return lines.join('\n') + '\n';
+/**
+ * Makefile lines used from <tb>/sim.
+ * design.f paths are relative to design/; tb.f paths are relative to the testbench folder.
+ * Python testbenches pass { verilogTb: false } so tb.f is not compiled as Verilog.
+ */
+function makeSources(opts) {
+  const verilogTb = !opts || opts.verilogTb !== false;
+  const tb = verilogTb
+    ? `VERILOG_SOURCES += $(addprefix ../,$(filter-out +incdir+% -f%,$(call _lines,$(TB_F))))
+COMPILE_ARGS += $(patsubst +incdir+%,-I../%,$(filter +incdir+%,$(call _lines,$(TB_F))))
+`
+    : `# tb.f lists the Python files. They are imported, not compiled as Verilog.
+export PYTHONPATH := $(CURDIR)/..:$(CURDIR)/../components:$(CURDIR)/../sequences:$(CURDIR)/../tests$(if $(PYTHONPATH),:$(PYTHONPATH),)
+`;
+  return `# RTL is listed in design/design.f (paths relative to design/). Add a design file there, not in this Makefile.
+# This testbench's files are listed in ../tb.f. Build products go in out/.
+SIM_BUILD := out
+DESIGN_F := ../../design/design.f
+TB_F := ../tb.f
+_lines = $(shell sed -e 's/\\#.*//' -e 's://.*::' -e '/^[[:space:]]*$$/d' $(1))
+VERILOG_SOURCES += $(addprefix ../../design/,$(filter-out +incdir+% -f%,$(call _lines,$(DESIGN_F))))
+COMPILE_ARGS += $(patsubst +incdir+%,-I../../design/%,$(filter +incdir+%,$(call _lines,$(DESIGN_F))))
+${tb}`;
 }
 
-/** Python helper written at the project root. Prints design.f with `../` when run from a testbench folder. */
-function readDesignPy() {
-  return `#!/usr/bin/env python
-# Generated by 10x EDA. Prints ../design.f as a file list relative to the current directory
-# (a testbench folder). Makefiles read this so a new RTL file is added in design.f only.
-import pathlib
-import sys
+/** Icarus (default) or Verilator Makefile for tb_sv/sim. */
+function svMakefile(top) {
+  return `# SystemVerilog testbench. From this folder:  make    or    make SIM=verilator
+SIM ?= icarus
+TOP ?= ${top}
+TB ?= tb_${top}
+${makeSources({ verilogTb: true })}
+.PHONY: all clean
 
-cwd = pathlib.Path('.').resolve()
-root_list = cwd.parent / 'design.f'
-local_list = cwd / 'design.f'
-prefix = True
-if root_list.is_file():
-    src = root_list
-elif local_list.is_file():
-    src = local_list
-    prefix = False
-else:
-    sys.stderr.write('design.f not found in %s or %s\\n' % (root_list, local_list))
-    sys.exit(1)
+ifeq ($(SIM),verilator)
+all: out/sim
+out/sim:
+	mkdir -p out
+	verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module $(TB) -Mdir out -o sim $(COMPILE_ARGS) $(VERILOG_SOURCES)
+else
+all: out/sim.vvp
+out/sim.vvp:
+	mkdir -p out
+	iverilog -g2012 -o out/sim.vvp -s $(TB) $(COMPILE_ARGS) $(VERILOG_SOURCES)
+endif
 
-def adj(p):
-    if not prefix or p.startswith(('../', '/')) or (len(p) > 1 and p[1] == ':'):
-        return p
-    return '..' if p == '.' else '../' + p
-
-for raw in src.read_text(encoding='utf-8').splitlines():
-    s = raw.strip()
-    if not s or s.startswith('//') or s.startswith('#') or s.startswith('-f'):
-        continue
-    if s.startswith('+incdir+'):
-        print('+incdir+' + adj(s[8:]))
-    else:
-        print(adj(s))
+clean:
+	rm -rf out
 `;
 }
 
-/** Makefile lines: VERILOG_SOURCES and include dirs taken from design.f. */
-function makeSources() {
-  return `# RTL is listed in ../design.f (one path per line). Add a design file there — not in this Makefile.
-DESIGN_F_LINES := $(shell python ../read_design.py)
-VERILOG_SOURCES += $(filter-out +incdir+%,$(DESIGN_F_LINES))
-COMPILE_ARGS += $(patsubst +incdir+%,-I%,$(filter +incdir+%,$(DESIGN_F_LINES)))
-`;
+/** Expand design/design.f and <tb>/tb.f into one file list whose paths are relative to `cwd`. */
+function sourcesText(root, tbName, cwd) {
+  const designBase = path.join(root, DESIGN_DIR);
+  const tbBase = path.join(root, tbName);
+  const chunks = [];
+  const add = (base, text) => {
+    const p = parse(text);
+    for (const d of p.incdirs) chunks.push('+incdir+' + fromBase(base, d, cwd));
+    for (const f of p.files) chunks.push(fromBase(base, f, cwd));
+  };
+  const designF = path.join(designBase, 'design.f');
+  const tbF = path.join(tbBase, 'tb.f');
+  if (fs.existsSync(designF)) add(designBase, fs.readFileSync(designF, 'utf8'));
+  if (fs.existsSync(tbF)) add(tbBase, fs.readFileSync(tbF, 'utf8'));
+  return chunks.join('\n') + (chunks.length ? '\n' : '');
+}
+
+function fromBase(base, relPath, cwd) {
+  if (isAbs(relPath)) return norm(relPath);
+  return norm(path.relative(cwd, path.resolve(base, relPath)));
 }
 
 /**
- * Rewrite <tb>/design.f in every testbench folder that already has one, from the project design.f.
- * Returns the folders updated.
+ * Project-relative RTL from design/design.f (or a legacy project-root design.f).
+ * Returns null when neither list exists.
  */
-function syncCopies(root) {
-  const src = path.join(root, 'design.f');
-  if (!fs.existsSync(src)) return [];
-  const text = fs.readFileSync(src, 'utf8');
-  const body = retarget(text, '..');
-  const L = require('./layout');
-  const updated = [];
-  for (const kind of ['simpleSv', 'uvm', 'cocotb', 'pyuvm']) {
-    const name = L.resolveDir(root, kind);
-    const dir = path.join(root, name);
-    if (!fs.existsSync(path.join(dir, 'design.f')) && !fs.existsSync(path.join(dir, 'files.f'))) continue;
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'design.f'), body);
-    updated.push(name);
+function readProject(root) {
+  const neu = path.join(root, DESIGN_DIR, 'design.f');
+  const old = path.join(root, 'design.f');
+  if (fs.existsSync(neu)) {
+    const p = parse(fs.readFileSync(neu, 'utf8'));
+    const toProj = rel => isAbs(rel) ? norm(rel) : norm(path.relative(root, path.resolve(path.join(root, DESIGN_DIR), rel)));
+    return { incdirs: p.incdirs.map(toProj), files: p.files.map(toProj) };
   }
-  return updated;
+  if (fs.existsSync(old)) return parse(fs.readFileSync(old, 'utf8'));
+  return null;
 }
 
-/** Project design.f if present, otherwise null. */
-function readProject(root) {
-  const p = path.join(root, 'design.f');
-  if (!fs.existsSync(p)) return null;
-  return parse(fs.readFileSync(p, 'utf8'));
+/** Move root-level DUT files into design/ and point dvflow.json at the new paths. */
+function relocateRootRtl(root) {
+  const cfgPath = path.join(root, 'dvflow.json');
+  if (!fs.existsSync(cfgPath)) return [];
+  let cfg;
+  try { cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { return []; }
+  if (!cfg.dut || !Array.isArray(cfg.dut.files)) return [];
+  const moved = [];
+  let changed = false;
+  cfg.dut.files = cfg.dut.files.map(f => {
+    const n = norm(f);
+    const base = n.startsWith(DESIGN_DIR + '/') ? n.slice(DESIGN_DIR.length + 1) : n;
+    if (base.includes('/')) return n;
+    const src = path.join(root, base);
+    const dst = path.join(root, DESIGN_DIR, base);
+    if (fs.existsSync(src) && path.resolve(src) !== path.resolve(dst)) {
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      if (!fs.existsSync(dst)) fs.renameSync(src, dst);
+      moved.push(base);
+      changed = true;
+      return DESIGN_DIR + '/' + base;
+    }
+    if (n !== DESIGN_DIR + '/' + base && fs.existsSync(dst)) { changed = true; return DESIGN_DIR + '/' + base; }
+    return n.startsWith(DESIGN_DIR + '/') ? n : (fs.existsSync(dst) ? DESIGN_DIR + '/' + base : n);
+  });
+  if (changed) fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n');
+  return moved;
 }
 
 module.exports = {
-  parse, retarget, joinRel, designText, projectDesign, localDesign, tbText, filesText, readDesignPy, makeSources, syncCopies, readProject
+  DESIGN_DIR, parse, designText, projectDesign, tbText, makeSources, svMakefile,
+  settleFile, settleFiles, relToDesign, sourcesText, readProject, relocateRootRtl
 };

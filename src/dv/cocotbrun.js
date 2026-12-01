@@ -26,9 +26,11 @@ function where(root) {
   return { mode: null, reason: 'cocotb could not run: no local cocotb ("pip install cocotb" plus Icarus or Verilator on PATH), and the Docker toolchain is not set up. Install/start Docker, then run "10xEngineers EDA: Set Up Open-Source Toolchain".' };
 }
 
-/** names of the cocotb tests in tb_cocotb/test_<top>.py (or legacy cocotb_simple_tb/, cocotb/) */
+/** names of the cocotb tests in tb_cocotb/tb_<top>.py (or legacy test_<top>.py) */
 function listTests(root, cfg) {
-  const f = path.join(root, L.cocotbDir(root), `test_${cfg.dut.top}.py`);
+  const dir = path.join(root, L.cocotbDir(root));
+  const neu = path.join(dir, `tb_${cfg.dut.top}.py`);
+  const f = fs.existsSync(neu) ? neu : path.join(dir, `test_${cfg.dut.top}.py`);
   if (!fs.existsSync(f)) return [];
   const out = [];
   const re = /@cocotb\.test\([^)]*\)\s*\n\s*async def (\w+)\s*\(/g;
@@ -49,8 +51,9 @@ async function run(root, cfg, o) {
   const log = o.log || (() => {});
   const simId = o.sim || 'icarus';
   if (!SIMS.includes(simId)) throw Object.assign(new Error(`cocotb runs on ${SIMS.join(' or ')} here (got '${simId}')`), { exitCode: 3 });
-  const dirName = L.cocotbDir(root);
-  const dir = path.join(root, dirName);
+  const mk = L.simMake(root, 'cocotb');
+  const dirName = mk.rel;
+  const dir = mk.dir;
   if (!fs.existsSync(path.join(dir, 'Makefile'))) throw Object.assign(new Error(`${dirName}/Makefile not found: generate the cocotb testbench first (DV: Generate Testbench → cocotb).`), { exitCode: 3 });
   if (!localCocotb()) {
     // first run without local tools: download the Docker image (once, with progress) before choosing the simulator
@@ -67,7 +70,7 @@ async function run(root, cfg, o) {
   const codeWanted = covModes.code;
   const doCode = codeWanted && simId === 'verilator';
   if (codeWanted && !doCode) log(`# code coverage needs Verilator (SIM=verilator); '${simId}' can run functional coverage only`);
-  if (doCode) { try { fs.rmSync(path.join(dir, 'sim_build'), { recursive: true, force: true }); } catch (e) { /* force a rebuild with --coverage */ } }
+  if (doCode) { for (const sub of ['sim_build', 'out']) { try { fs.rmSync(path.join(dir, sub), { recursive: true, force: true }); } catch (e) { /* force a rebuild with --coverage */ } } }
   const all = listTests(root, cfg);
   const tests = o.tests && o.tests.length ? o.tests : all;
   const seeds = (o.seeds && o.seeds.length ? o.seeds : [1]).map(Number);
@@ -95,7 +98,7 @@ async function run(root, cfg, o) {
     if (!commands.length) commands.push(shown);
     const r = await runner.runProc(c, lf, (o.timeoutS || 600) * 1000, o.token, w.mode === 'local' ? Object.assign({}, process.env, envv) : null, simId);
     if (doCode) { // Verilator writes coverage.dat next to the run; keep one per test × seed for merging
-      const cand = [path.join(dir, 'coverage.dat'), path.join(dir, 'sim_build', 'coverage.dat')].find(f => fs.existsSync(f));
+      const cand = [path.join(dir, 'coverage.dat'), path.join(dir, 'out', 'coverage.dat'), path.join(dir, 'sim_build', 'coverage.dat')].find(f => fs.existsSync(f));
       if (cand) { try { fs.renameSync(cand, path.join(rd, 'coverage.dat')); } catch (e) { try { fs.copyFileSync(cand, path.join(rd, 'coverage.dat')); fs.rmSync(cand, { force: true }); } catch (e2) { /* keep going */ } } }
     }
     const text = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8') : '';

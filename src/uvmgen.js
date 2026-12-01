@@ -613,20 +613,16 @@ ${all.map(p => `    ${decl(p).replace(/^logic/, 'wire')} ${p.name} = ${n}_vif.${
 endmodule
 `);
 
-  /* ---------------- source lists (paths relative to uvm/; compile from uvm/ with vlog -f files.f) */
-  const rtl = (opts.rtlFiles || []).map(p => p.replace(/\\/g, '/'));
+  /* ---------------- testbench file list (paths relative to uvm/; RTL lives in design/design.f) */
   const flat = opts.layout === 'flat';
   const at = (sub, file) => (flat || !sub ? file : sub + '/' + file);
   const flist = (() => { try { return require('./dv/flist'); } catch (e) { return require('./engine/flist'); } })();
-  const rtlInc = [...new Set(rtl.map(p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : null).filter(Boolean))];
-  files['design.f'] = flist.localDesign(rtl, rtlInc);
   files['tb.f'] = flist.tbText([
     at('components', `${n}_if.sv`),
     at('components', `${n}_pkg.sv`),
     ...(f.assertions && dutName ? [at('components', `${n}_assertions.sv`)] : []),
     'tb_top.sv'
   ], flat ? ['.'] : ['.', 'components', 'sequences', 'tests']);
-  files['files.f'] = flist.filesText();
 
   /* ---------------- Questa scripts */
   if (f.questa) {
@@ -640,36 +636,44 @@ if {[info exists env(SEED)]} { set SEED $env(SEED) } else { set SEED random }
 set UVMINC ""
 if {[info exists env(UVM_HOME)]} { set UVMINC "+incdir+$env(UVM_HOME)/src" }
 set HERE [file dirname [file normalize [info script]]]
-# the source list is relative to the uvm/ folder (one level up from sim/)
-if {[file exists $HERE/files.f]} { set UVMDIR $HERE } else { set UVMDIR [file dirname $HERE] }
-# Refresh design.f from the project list so a new RTL line in ../design.f is picked up (paths there are relative to the project).
-if {[file exists $UVMDIR/../design.f]} {
-  set _in [open $UVMDIR/../design.f r]
-  set _out [open $UVMDIR/design.f w]
-  puts $_out "// Refreshed from ../design.f. Add RTL there, one path per line."
-  while {[gets $_in _line] >= 0} {
-    set _s [string trim $_line]
-    if {$_s eq "" || [string match "//*" $_s] || [string match "#*" $_s] || [string match "-f *" $_s]} { continue }
-    if {[string match "+incdir+*" $_s]} {
-      set _d [string range $_s 8 end]
-      if {[string match "../*" $_d] || [string match "/*" $_d] || [regexp {^[A-Za-z]:} $_d]} { puts $_out "+incdir+$_d" } else { puts $_out "+incdir+../$_d" }
-    } elseif {[string match "../*" $_s] || [string match "/*" $_s] || [regexp {^[A-Za-z]:} $_s]} {
-      puts $_out $_s
+set UVMDIR [file dirname $HERE]
+set ROOT $UVMDIR
+for {set _i 0} {$_i < 4} {incr _i} {
+  if {[file exists [file join $ROOT design design.f]]} { break }
+  set ROOT [file dirname $ROOT]
+}
+set OUT [file join $HERE out]
+file mkdir $OUT
+# Build out/sources.f from design/design.f (paths relative to design/) and ../tb.f (paths relative to uvm/).
+proc _append {fh base listfile} {
+  if {![file exists $listfile]} { return }
+  set fhIn [open $listfile r]
+  while {[gets $fhIn line] >= 0} {
+    set s [string trim $line]
+    if {$s eq "" || [string match "//*" $s] || [string match "#*" $s] || [string match "-f *" $s]} { continue }
+    set cut [string first "//" $s]
+    if {$cut >= 0} { set s [string trim [string range $s 0 [expr {$cut - 1}]]] }
+    if {$s eq ""} { continue }
+    if {[string match "+incdir+*" $s]} {
+      puts $fh "+incdir+[file normalize [file join $base [string range $s 8 end]]]"
     } else {
-      puts $_out "../$_s"
+      puts $fh [file normalize [file join $base $s]]
     }
   }
-  close $_in
-  close $_out
+  close $fhIn
 }
-if {[info exists env(WORKLIB)]} { set WORK $env(WORKLIB) } else { set WORK $UVMDIR/work }
+set _src [open [file join $OUT sources.f] w]
+_append $_src [file join $ROOT design] [file join $ROOT design design.f]
+_append $_src $UVMDIR [file join $UVMDIR tb.f]
+close $_src
+if {[info exists env(WORKLIB)]} { set WORK $env(WORKLIB) } else { set WORK [file join $OUT work] }
 
 if {![info exists env(NOCOMPILE)]} {
   set CWD [pwd]
-  cd $UVMDIR
+  cd $HERE
   if {[file exists $WORK]} { vdel -lib $WORK -all }
   vlib $WORK
-  eval vlog -sv -timescale 1ns/1ps +acc=npr -cover bcesft $UVMINC -work $WORK -f files.f
+  eval vlog -sv -timescale 1ns/1ps +acc=npr -cover bcesft $UVMINC -work $WORK -f [file join $OUT sources.f]
   cd $CWD
 }
 if {$MODE eq "compile"} { quit -f }
@@ -705,7 +709,7 @@ regress:
 \t$(VCOVER) report -details -output coverage_merged.txt merged.ucdb
 
 clean:
-\trm -rf work transcript *.wlf *.ucdb *.vcd coverage_*.txt modelsim.ini
+\trm -rf out transcript *.wlf *.ucdb *.vcd coverage_*.txt modelsim.ini
 
 .PHONY: sim gui regress clean
 `;
@@ -750,10 +754,8 @@ ${f.assertions && dutName ? `| ${at('components', '')}${n}_assertions.sv | SVA b
 | ${at('components', '')}${n}_env.sv | Environment |
 ${f.scoreboard ? `| ${at('components', '')}${n}_scoreboard.sv | Scoreboard + reference model \`predict()\` |\n` : ''}${f.coverage ? `| ${at('components', '')}${n}_coverage.sv | Functional coverage (covergroups) |\n` : ''}| ${at('tests', '')}${n}_tests.sv | base / scenario / random / closure tests |
 | ${at('components', '')}${n}_pkg.sv | Package: includes all of the above |
-| design.f | RTL file list (refreshed from ../design.f — add a design file there) |
-| tb.f | Testbench file list |
-| files.f | Both lists (\`-f design.f\` and \`-f tb.f\`) |
-${f.questa ? `| ${at('sim', '')}run.do / Makefile / run.sh / run.bat | Questa scripts (Windows + Linux) |\n` : ''}
+| tb.f | This testbench's file list. RTL is design/design.f, shared with the other testbenches |
+${f.questa ? `| ${at('sim', '')}Makefile / run.do / run.sh / run.bat | Run scripts. Build output is sim/out/ |\n` : ''}
 ## Run
 - In VS Code / Cursor: **10xEngineers EDA: Run Questa Simulation**. It compiles, runs, writes the UCDB, produces a report and opens the coverage dashboard.
 - CLI: \`vsim -c -do "do ${at('sim', '')}run.do ${n}_closure_test"\` then \`vcover report -details -output cov.txt cov_${n}_closure_test_<seed>.ucdb\`

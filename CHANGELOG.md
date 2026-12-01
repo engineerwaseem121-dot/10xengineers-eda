@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.0
+- **One design folder.** RTL and its file list live in `design/` (`design/design.f`, paths relative to that folder). A file left in the project root is moved into `design/` when the testbench is written. Add a design file by editing `design/design.f`.
+- **Each testbench has `tb.f` and `sim/`.** `tb_sv/`, `uvm/`, `tb_cocotb/` and `pyuvm/` no longer carry their own `design.f`, `files.f`, or `read_design.py`. The Makefile is `sim/Makefile` and build output goes to `sim/out/`. pyuvm matches the UVM shape: `tb_top.py`, `components/`, `sequences/`, `tests/`, `sim/`.
+
 ## 0.26.1
 - **pyuvm tests are visible to cocotb 2.** `@pyuvm.test()` registers each test under a `__name` on the tests module, and `import *` drops those names, so cocotb reported `No tests were discovered`. The Makefile now loads `<top>_tests`, and the entry module copies the test objects across.
 

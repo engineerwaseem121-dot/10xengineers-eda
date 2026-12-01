@@ -51,8 +51,7 @@ function plannedFiles(root, cfg, opts) {
   }
   if (!vhdl) {
     const flist = require('./flist');
-    add('design.f', flist.projectDesign(cfg));
-    add('read_design.py', flist.readDesignPy());
+    add('design/design.f', flist.projectDesign(cfg));
   }
   if (mode !== 'uvm' && mode !== 'vhdl' && mode !== 'cocotb' && mode !== 'pyuvm') {
     const dir = L.DIRS.simpleSv;
@@ -61,9 +60,9 @@ function plannedFiles(root, cfg, opts) {
     add(tbRel, tb.genTb(cfg, model, dut, {}));
     if (cfg.options.assertions) add(`${dir}/sva_${cfg.dut.top}.sv`, tb.genSva(cfg, model, dut));
     const tbFiles = [`tb_${cfg.dut.top}.sv`].concat(cfg.options.assertions ? [`sva_${cfg.dut.top}.sv`] : []);
-    add(`${dir}/design.f`, flist.retarget(flist.projectDesign(cfg), '..'));
     add(`${dir}/tb.f`, flist.tbText(tbFiles, ['.']));
-    add(`${dir}/files.f`, flist.filesText());
+    add(`${dir}/sim/Makefile`, flist.svMakefile(cfg.dut.top));
+    add(`${dir}/README.md`, `# SystemVerilog testbench: ${cfg.dut.top}\n\nSelf-checking testbench. RTL is listed in \`design/design.f\`. This folder's files are listed in \`tb.f\`.\n\n\`\`\`\ncd tb_sv/sim\nmake\nmake SIM=verilator\n\`\`\`\n`);
   }
   if ((mode === 'uvm' || mode === 'both' || mode === 'all') && !svOnly) {
     const uvmgen = require('../uvmgen');
@@ -90,36 +89,42 @@ function plannedFiles(root, cfg, opts) {
       if (fs.existsSync(src)) add('.dvflow/' + (f.startsWith('dv/') ? 'engine/' + f.slice(3) : f), read(src), { engine: true });
     }
   }
-  // keep the project's test list in step with the template's scenarios (e.g. after the expected behaviour is written):
-  // a test without scenarios would run no checks, and a new scenario's test would never run
-  if (model && model.scenarios && model.scenarios.length) {
-    const want = [...new Set(model.scenarios.map(s => s.test).filter(Boolean))];
-    const cfgFile = path.join(root, 'dvflow.json');
-    try {
-      const raw = JSON.parse(read(cfgFile));
+  // keep the project's test list in step with the template's scenarios, and point root-level RTL at design/
+  const cfgFile = path.join(root, 'dvflow.json');
+  try {
+    const raw = JSON.parse(read(cfgFile));
+    let dirty = false;
+    if (raw.dut && Array.isArray(raw.dut.files)) {
+      const settled = raw.dut.files.map(f => require('./flist').settleFile(f));
+      if (settled.some((f, i) => f !== String(raw.dut.files[i]).replace(/\\/g, '/'))) { raw.dut.files = settled; dirty = true; }
+    }
+    if (model && model.scenarios && model.scenarios.length) {
+      const want = [...new Set(model.scenarios.map(s => s.test).filter(Boolean))];
       const have = raw.tests || [];
       if (want.length && (want.length !== have.length || want.some(t => !have.includes(t)))) {
         raw.tests = want;
         raw.suites = Object.assign({}, raw.suites || {}, { full: want, smoke: want.includes('smoke') ? ['smoke'] : [want[0]] });
-        add('dvflow.json', JSON.stringify(raw, null, 2) + '\n');
+        dirty = true;
       }
-    } catch (e) { /* no dvflow.json yet (init writes it) */ }
-  }
+    }
+    if (dirty) add('dvflow.json', JSON.stringify(raw, null, 2) + '\n');
+  } catch (e) { /* no dvflow.json yet (init writes it) */ }
   files.root = root; files.top = cfg.dut.top;
   return { files, model, dut };
 }
 
 function writeFiles(files) {
+  const L = require('./layout');
+  // project root and DUT name: from the list itself, so a filtered copy of it (the extension's pick list) works too
+  const any = files.find(f => f.abs && f.path);
+  const root = files.root || (any ? any.abs.slice(0, any.abs.length - any.path.length).replace(/[\\/]+$/, '') : null);
+  if (root) require('./flist').relocateRootRtl(root);
   for (const f of files) {
     if (!f.changed) continue;
     mkdir(path.dirname(f.abs));
     fs.writeFileSync(f.abs, f.content);
     if (f.mode) { try { fs.chmodSync(f.abs, f.mode); } catch (e) { /* windows */ } }
   }
-  const L = require('./layout');
-  // project root and DUT name: from the list itself, so a filtered copy of it (the extension's pick list) works too
-  const any = files.find(f => f.abs && f.path);
-  const root = files.root || (any ? any.abs.slice(0, any.abs.length - any.path.length).replace(/[\\/]+$/, '') : null);
   const pkg = files.find(f => /^(uvm_tb|uvm)\/(?:components\/)?[^/]+_pkg\.sv$/.test(f.path));
   const top = files.top || (pkg ? path.basename(pkg.path).replace(/_pkg\.sv$/, '') : null);
   if (root) {
@@ -396,10 +401,7 @@ async function regress(root, o) {
   for (const u of unsupported) log(`!! UNSUPPORTED: ${u.what} is ${u.state} on ${u.simulator}${u.alternatives.length ? `; supported by ${u.alternatives.join(', ')}` : '; no other configured simulator supports it'} — continuing without it`);
   const token = o.token;
   const env = sim.licenseEnv(simId, ov);
-  if (!vhdl && !o.bug && !o.dutFiles) {
-    const synced = require('./flist').syncCopies(root);
-    if (synced.length) log(`# design.f refreshed in ${synced.join(', ')} from design.f`);
-  }
+  if (!vhdl && !o.bug && !o.dutFiles) require('./flist').relocateRootRtl(root);
   for (const c of configs) {
     if (token && token.isCancellationRequested) break;
     const bdir = path.join(runDir, 'build', c.name);

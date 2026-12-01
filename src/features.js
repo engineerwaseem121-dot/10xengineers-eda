@@ -422,7 +422,7 @@ function register(context, h) {
     // 6) source list
     const rtl = [];
     if (dutFile) rtl.push(path.relative(outDir, dutFile));
-    const more = await vscode.window.showQuickPick([{ label: 'No, continue', v: false }, { label: 'Add more RTL files to design.f…', v: true }], { placeHolder: 'UVM Generator · step 6/6 · Design file list (design.f)', ignoreFocusOut: true });
+    const more = await vscode.window.showQuickPick([{ label: 'No, continue', v: false }, { label: 'Add more RTL files to design/design.f…', v: true }], { placeHolder: 'UVM Generator · step 6/6 · Design file list (design/design.f)', ignoreFocusOut: true });
     if (!more) return;
     if (more.v) {
       const fsel = await vscode.window.showOpenDialog({ canSelectMany: true, filters: { 'HDL': ['sv', 'v', 'svh', 'vh', 'f'] }, openLabel: 'Add to source list' });

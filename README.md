@@ -48,7 +48,7 @@ A mod-10 counter on QuestaSim, from RTL to a verified block. Each picture is a f
 **Step by step:**
 
 1. **Select the DUT** (`Ctrl+Alt+U`). The extension parses the RTL, lists the ports with their widths and directions, and identifies the clock and reset (edge, active level, sync/async). It then names the design type — here a *counter* — and shows *why* it decided that, so you can confirm or override before anything is generated.
-2. **Generate the testbenches** (`Ctrl+Alt+G`). From one reference model it writes four testbenches that share the same scenarios, requirement IDs and expected values: a self-checking SystemVerilog bench in `tb_sv/`, a full UVM environment in `uvm/`, a cocotb bench in `tb_cocotb/`, and a pyuvm bench in `pyuvm/`. Each folder has the same lists: `design.f` (RTL), `tb.f` (that testbench) and `files.f` (both). Add a new design file in the project `design.f` — the Makefiles read it, so they do not change. Pick one mode or **All**. The test plan (`testplan/`) is written at the same time.
+2. **Generate the testbenches** (`Ctrl+Alt+G`). From one reference model it writes four testbenches that share the same scenarios, requirement IDs and expected values: a self-checking SystemVerilog bench in `tb_sv/`, a full UVM environment in `uvm/`, a cocotb bench in `tb_cocotb/`, and a pyuvm bench in `pyuvm/`. RTL lives in `design/` with one list, `design/design.f`. Each testbench has its own `tb.f` and a `sim/Makefile` that builds into `sim/out/`. Add a new design file by editing `design/design.f`. Pick one mode or **All**. The test plan (`testplan/`) is written at the same time.
 3. **Review the test plan.** `testplan/testplan.xlsx` opens inside VS Code: every requirement is linked to the scenarios that exercise it and the coverage bins that measure it. This is the contract the runs are checked against — read it before you run, not after.
 4. **Run the regression** (`Ctrl+Alt+R`). You are asked whether to run the full suite or a single test, and whether to record waveforms. Each *test × seed × config* runs in its own `runs/<run-id>/…` folder with its own log, `results.json` and `junit.xml`. By default a waveform is written only when a test fails, and the failing seed is re-run so the `.vcd` is reproducible.
 5. **Review the dashboard** (`Ctrl+Alt+D`). A test × seed grid shows pass rate, per-scenario checks, coverage and run time. Click any cell to open its log and waveform; `Ctrl+K` searches everything.
@@ -134,7 +134,8 @@ The mutation report scores how many planted bugs the tests catch, and explains s
 | `components/<dut>_env.sv`, `components/<dut>_agent.sv` | **Agent / env** — assemble sequencer + driver + monitor + scoreboard + coverage |
 | `tests/<dut>_tests.sv` | **Tests** — one `uvm_test` per scenario, same names as the SV and cocotb benches |
 | `tb_top.sv`, `components/<dut>_pkg.sv` | **Top + package** — clock/reset, DUT instance, and the package that ties it together |
-| `sim/` | **Run scripts** — `run.do`, Makefile, `run.sh`, `run.bat` (Questa) |
+| `tb.f` | **Testbench file list** — this folder only. RTL is `design/design.f` |
+| `sim/` | **Run scripts** — Makefile, `run.do`, `run.sh`, `run.bat`. Build output is `sim/out/` |
 
 Run it with **DV: Run Regression** (or `dvflow uvm --sim questa|vcs|verilator`). Because the driver, monitor and scoreboard share the one reference model, the UVM result matches the SV and cocotb results scenario for scenario.
 
@@ -149,13 +150,14 @@ Run it with **DV: Run Regression** (or `dvflow uvm --sim questa|vcs|verilator`).
 ```text
 my_block/
 ├── dvflow.json          DUT, clock/reset, expected behaviour
-├── design.f             RTL file list — add a new design file here
-├── design/              your RTL
+├── design/
+│   ├── design.f         RTL file list — add a new design file here
+│   └── <block>.sv
 ├── testplan/            testplan.yaml + testplan.xlsx
-├── tb_sv/               design.f + tb.f + files.f, self-checking SV testbench
-├── uvm/                 design.f + tb.f + files.f, tb_top.sv, components/ sequences/ tests/ sim/
-├── tb_cocotb/           design.f + tb.f + files.f, cocotb (Python) testbench
-├── pyuvm/               design.f + tb.f + files.f, pyuvm: components/ sequences/ tests/
+├── tb_sv/               tb_<block>.sv, tb.f, sim/Makefile, sim/out/
+├── uvm/                 tb_top.sv, tb.f, components/ sequences/ tests/ sim/
+├── tb_cocotb/           tb_<block>.py, tb.f, sim/Makefile, sim/out/
+├── pyuvm/               tb_top.py, tb.f, components/ sequences/ tests/ sim/
 └── runs/<run-id>/       logs, waves, results.json, junit.xml, dashboard
 ```
 

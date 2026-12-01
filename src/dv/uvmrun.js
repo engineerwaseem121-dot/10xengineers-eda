@@ -36,15 +36,17 @@ function uvmHome(simId) {
 
 function steps(simId, t, ctx) {
   const { uvmDir, runDir, test, seed, cov } = ctx;
+  const compileCwd = ctx.compileCwd || uvmDir;
+  const list = ctx.list || 'files.f';
   if (simId === 'questa') {
     const lib = path.join(runDir, 'work');
     const inc = uvmHome('questa') ? ['+incdir+' + path.join(uvmHome('questa'), 'src')] : [];
     const cv = cov && cov.code ? ['+cover=bcesft'] : [];
     return {
       build: [
-        { stage: 'compile', cmd: t.vlib, args: [lib], cwd: uvmDir },
-        { stage: 'compile', cmd: t.vlog, args: ['-sv', '-timescale', '1ns/1ps', '+acc', ...cv, '-work', lib, ...inc, '-f', 'files.f'], cwd: uvmDir },
-        { stage: 'elaborate', cmd: t.vopt, args: ['-work', lib, '+acc', ...cv, 'tb_top', '-o', 'tb_opt'], cwd: uvmDir }
+        { stage: 'compile', cmd: t.vlib, args: [lib], cwd: compileCwd },
+        { stage: 'compile', cmd: t.vlog, args: ['-sv', '-timescale', '1ns/1ps', '+acc', ...cv, '-work', lib, ...inc, '-f', list], cwd: compileCwd },
+        { stage: 'elaborate', cmd: t.vopt, args: ['-work', lib, '+acc', ...cv, 'tb_top', '-o', 'tb_opt'], cwd: compileCwd }
       ],
       run: { stage: 'simulate', cmd: t.vsim, args: ['-c', '-lib', lib, ...(cov && cov.code ? ['-coverage'] : []), 'tb_opt', `+UVM_TESTNAME=${test}`, '-sv_seed', String(seed), '+UVM_VERBOSITY=UVM_MEDIUM', '-do', (cov ? 'coverage save -onexit cov.ucdb; ' : '') + 'run -all; quit -f'], cwd: runDir }
     };
@@ -52,7 +54,7 @@ function steps(simId, t, ctx) {
   if (simId === 'vcs') {
     const simv = path.join(runDir, 'simv');
     return {
-      build: [{ stage: 'compile', cmd: t.vcs, args: ['-full64', '-sverilog', '-timescale=1ns/1ps', '-ntb_opts', 'uvm-1.2', '-debug_access+all', '-f', 'files.f', '-top', 'tb_top', '-Mdir=' + path.join(runDir, 'csrc'), '-o', simv], cwd: uvmDir }],
+      build: [{ stage: 'compile', cmd: t.vcs, args: ['-full64', '-sverilog', '-timescale=1ns/1ps', '-ntb_opts', 'uvm-1.2', '-debug_access+all', '-f', list, '-top', 'tb_top', '-Mdir=' + path.join(runDir, 'csrc'), '-o', simv], cwd: compileCwd }],
       run: { stage: 'simulate', cmd: simv, args: [`+UVM_TESTNAME=${test}`, `+ntb_random_seed=${seed}`, '+UVM_VERBOSITY=UVM_MEDIUM'], cwd: runDir }
     };
   }
@@ -66,7 +68,7 @@ function steps(simId, t, ctx) {
     // Windows-mounted folder; the executable stays in the container and runs there
     const obj = ctx.container ? '/tmp/tenx-obj/' + path.basename(path.dirname(runDir)) : path.join(runDir, 'obj_dir');
     return {
-      build: [...(ctx.container ? [{ stage: 'compile', cmd: 'ctr:mkdir', args: ['-p', obj], cwd: uvmDir }] : []), { stage: 'compile', cmd: v, args: ['--binary', '--timing', '-j', sim.vjobs(true), '-Wno-fatal', '-Wno-lint', '-Wno-style', '--trace', '+define+UVM_NO_DPI', '+incdir+' + (ctx.container ? home + '/src' : path.join(home, 'src')), ctx.container ? home + '/src/uvm_pkg.sv' : path.join(home, 'src', 'uvm_pkg.sv'), '-f', 'files.f', '--top-module', 'tb_top', '-Mdir', obj, '-o', 'sim'], cwd: uvmDir }],
+      build: [...(ctx.container ? [{ stage: 'compile', cmd: 'ctr:mkdir', args: ['-p', obj], cwd: compileCwd }] : []), { stage: 'compile', cmd: v, args: ['--binary', '--timing', '-j', sim.vjobs(true), '-Wno-fatal', '-Wno-lint', '-Wno-style', '--trace', '+define+UVM_NO_DPI', '+incdir+' + (ctx.container ? home + '/src' : path.join(home, 'src')), ctx.container ? home + '/src/uvm_pkg.sv' : path.join(home, 'src', 'uvm_pkg.sv'), '-f', list, '--top-module', 'tb_top', '-Mdir', obj, '-o', 'sim'], cwd: compileCwd }],
       run: { stage: 'simulate', cmd: ctx.container ? obj + '/sim' : path.join(obj, sim.IS_WIN ? 'sim.exe' : 'sim'), args: [`+UVM_TESTNAME=${test}`, `+verilator+seed+${seed}`, '+UVM_VERBOSITY=UVM_MEDIUM'], cwd: runDir }
     };
   }
@@ -98,10 +100,19 @@ async function run(root, cfg, o) {
   const t0 = Date.now();
   const simId = o.sim || 'questa';
   const L = require('./layout');
-  const uvmDir = path.join(root, L.uvmDir(root));
-  if (!fs.existsSync(path.join(uvmDir, 'files.f'))) throw Object.assign(new Error(`${L.uvmDir(root)}/files.f not found — generate the testbench in "UVM" or "Both" mode first.`), { exitCode: 3 });
-  const synced = require('./flist').syncCopies(root);
-  if (synced.length) log(`# design.f refreshed in ${synced.join(', ')} from design.f`);
+  const uvmName = L.uvmDir(root);
+  const uvmDir = path.join(root, uvmName);
+  const designF = path.join(root, 'design', 'design.f');
+  const tbF = path.join(uvmDir, 'tb.f');
+  let compileCwd = uvmDir, list = 'files.f';
+  if (fs.existsSync(designF) && fs.existsSync(tbF)) {
+    compileCwd = path.join(uvmDir, 'sim');
+    fs.mkdirSync(path.join(compileCwd, 'out'), { recursive: true });
+    fs.writeFileSync(path.join(compileCwd, 'out', 'sources.f'), require('./flist').sourcesText(root, uvmName, compileCwd));
+    list = 'out/sources.f';
+  } else if (!fs.existsSync(path.join(uvmDir, 'files.f'))) {
+    throw Object.assign(new Error(`${uvmName}/tb.f not found — generate the testbench in "UVM" or "Both" mode first.`), { exitCode: 3 });
+  }
   if (!UVM_SIMS.includes(simId)) throw Object.assign(new Error(`'${simId}' cannot run UVM. Use one of: ${UVM_SIMS.join(', ')}`), { exitCode: 3 });
   const ov = (o.override || {})[simId] || {};
   // first run without local tools: download the Docker image (once, with progress) before choosing the simulator
@@ -125,7 +136,7 @@ async function run(root, cfg, o) {
   // one build per run (the library / executable is test-independent)
   const buildDir = path.join(runBase, 'build');
   fs.mkdirSync(buildDir, { recursive: true });
-  const plan = steps(simId, det.tools, { uvmDir, runDir: buildDir, test: tests[0], seed: seeds[0], cov, container: det.container });
+  const plan = steps(simId, det.tools, { uvmDir, compileCwd, list, runDir: buildDir, test: tests[0], seed: seeds[0], cov, container: det.container });
   if (det.container) { plan.build.forEach(s => { s.container = true; }); log(`[toolchain] ${det.source}`); }
   const buildLog = path.join(buildDir, 'compile.log');
   const results = [];
@@ -149,7 +160,7 @@ async function run(root, cfg, o) {
     if (o.token && o.token.isCancellationRequested) { results.push({ test: t, seed, status: 'INCOMPLETE', why: 'cancelled' }); continue; }
     const rd = path.join(runBase, t, String(seed));
     fs.mkdirSync(rd, { recursive: true });
-    const st = steps(simId, det.tools, { uvmDir, runDir: buildDir, test: t, seed, cov, container: det.container }).run;
+    const st = steps(simId, det.tools, { uvmDir, compileCwd, list, runDir: buildDir, test: t, seed, cov, container: det.container }).run;
     if (det.container) st.container = true;
     st.cwd = rd;                                   // waves.vcd, transcript and cov.ucdb land in the test folder
     if (wavesMode === 'all') st.args.push('+WAVES');

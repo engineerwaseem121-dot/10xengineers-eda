@@ -48,8 +48,9 @@ async function run(root, cfg, o) {
   const log = o.log || (() => {});
   const simId = o.sim || 'icarus';
   if (!SIMS.includes(simId)) throw Object.assign(new Error(`pyuvm runs on ${SIMS.join(' or ')} here (got '${simId}')`), { exitCode: 3 });
-  const dirName = L.pyuvmDir(root);
-  const dir = path.join(root, dirName);
+  const mk = L.simMake(root, 'pyuvm');
+  const dirName = mk.rel;
+  const dir = mk.dir;
   if (!fs.existsSync(path.join(dir, 'Makefile'))) throw Object.assign(new Error(`${dirName}/Makefile not found: generate the pyuvm testbench first (DV: Generate Testbench → pyuvm).`), { exitCode: 3 });
   if (!localPyuvm()) {
     try { await require('./container').prepare({ need: true, log, token: o.token }); }
@@ -64,7 +65,7 @@ async function run(root, cfg, o) {
   let codeCov = null;
   const doCode = covModes.code && simId === 'verilator';
   if (covModes.code && !doCode) log(`# code coverage needs Verilator (SIM=verilator); '${simId}' can run functional coverage only`);
-  if (doCode) { try { fs.rmSync(path.join(dir, 'sim_build'), { recursive: true, force: true }); } catch (e) { /* force a rebuild with --coverage */ } }
+  if (doCode) { for (const sub of ['sim_build', 'out']) { try { fs.rmSync(path.join(dir, sub), { recursive: true, force: true }); } catch (e) { /* force a rebuild with --coverage */ } } }
   const all = listTests(root, cfg);
   const tests = o.tests && o.tests.length ? o.tests : all;
   const seeds = (o.seeds && o.seeds.length ? o.seeds : [1]).map(Number);
@@ -90,7 +91,7 @@ async function run(root, cfg, o) {
     if (!commands.length) commands.push(shown);
     const r = await runner.runProc(c, lf, (o.timeoutS || 600) * 1000, o.token, w.mode === 'local' ? Object.assign({}, process.env, envv) : null, simId);
     if (doCode) { // Verilator writes coverage.dat next to the run; keep one per test × seed for merging
-      const cand = [path.join(dir, 'coverage.dat'), path.join(dir, 'sim_build', 'coverage.dat')].find(f => fs.existsSync(f));
+      const cand = [path.join(dir, 'coverage.dat'), path.join(dir, 'out', 'coverage.dat'), path.join(dir, 'sim_build', 'coverage.dat')].find(f => fs.existsSync(f));
       if (cand) { try { fs.renameSync(cand, path.join(rd, 'coverage.dat')); } catch (e) { try { fs.copyFileSync(cand, path.join(rd, 'coverage.dat')); fs.rmSync(cand, { force: true }); } catch (e2) { /* keep going */ } } }
     }
     const text = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8') : '';
