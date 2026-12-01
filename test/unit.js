@@ -435,8 +435,9 @@ t('UVM files go to components / sequences / tests / sim (tb_top at the root)', (
 t('generated UVM environment uses the folders and a matching files.f', () => {
   const g = R('src/uvmgen.js').generate({ name: 'c', active: true, features: { questa: true, coverage: true, scoreboard: true }, dut: { name: 'c', ports: [port('clk', 'input', 1), port('rst_n', 'input', 1), port('d', 'input', 4), port('q', 'output', 4)] } });
   const k = Object.keys(g.files);
-  ['tb_top.sv', 'components/c_if.sv', 'components/c_driver.sv', 'sequences/c_sequences.sv', 'components/c_env.sv', 'tests/c_tests.sv', 'sim/run.do', 'components/c_pkg.sv', 'files.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
-  assert.ok(/\+incdir\+components/.test(g.files['files.f']) && /^tb_top\.sv$/m.test(g.files['files.f']));
+  ['tb_top.sv', 'components/c_if.sv', 'components/c_driver.sv', 'sequences/c_sequences.sv', 'components/c_env.sv', 'tests/c_tests.sv', 'sim/run.do', 'components/c_pkg.sv', 'design.f', 'tb.f', 'files.f'].forEach(f => assert.ok(k.includes(f), f + ' missing: ' + k.join(',')));
+  assert.ok(/\+incdir\+components/.test(g.files['tb.f']) && /^tb_top\.sv$/m.test(g.files['tb.f']));
+  assert.ok(/^-f design\.f$/m.test(g.files['files.f']) && /^-f tb\.f$/m.test(g.files['files.f']));
   const flat = Object.keys(R('src/uvmgen.js').generate({ name: 'c', active: true, layout: 'flat', dut: { name: 'c', ports: [port('clk', 'input', 1), port('q', 'output', 4)] } }).files);
   assert.ok(flat.includes('c_driver.sv') && flat.includes('tb_top.sv'));
 });
@@ -476,7 +477,9 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
   const cfg = { template: 'adder', dut: { top: 'adder', files: ['adder.sv'], incdirs: [], params: {} }, behavior: {}, clock: { name: 'clk', edge: 'posedge', period_ns: 10 }, reset: { name: '' }, ports: { cin: 'cin', a: 'a', b: 'b', sum: 'sum', cout: 'cout' }, options: { random_iterations: 20 }, tests: ['smoke', 'random'] };
   const g = R('src/dv/pyuvmgen.js').generate(d, cfg);
   const k = Object.keys(g.files);
-  ['pyuvm/test_adder.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
+  ['pyuvm/test_adder.py', 'pyuvm/components/adder_driver.py', 'pyuvm/components/adder_model.py', 'pyuvm/sequences/adder_sequences.py', 'pyuvm/tests/adder_tests.py', 'pyuvm/design.f', 'pyuvm/tb.f', 'pyuvm/files.f'].forEach(f => assert.ok(k.includes(f), f + ' missing'));
+  assert.ok(/read_design\.py/.test(g.files['pyuvm/Makefile']) && !/VERILOG_SOURCES \+= \.\.\/adder\.sv/.test(g.files['pyuvm/Makefile']));
+  assert.ok(/\.\.\/adder\.sv/.test(g.files['pyuvm/design.f']));
   assert.ok(/@pyuvm\.test\(\)/.test(g.files['pyuvm/tests/adder_tests.py']));
   assert.ok(/class adder_smoke_seq/.test(g.files['pyuvm/sequences/adder_sequences.py']));
   assert.ok(/cov_sample/.test(g.files['pyuvm/components/adder_model.py']));
@@ -484,6 +487,16 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
 });
 
 const E = R('src/dv/expr.js');
+t('design.f is the one RTL list; a testbench folder retargets it with ../', () => {
+  const F = R('src/dv/flist.js');
+  const root = F.projectDesign({ dut: { files: ['design/a.sv', 'b.sv'], incdirs: ['design'] } });
+  assert.deepStrictEqual(F.parse(root), { incdirs: ['design'], files: ['design/a.sv', 'b.sv'] });
+  const local = F.retarget(root, '..');
+  assert.deepStrictEqual(F.parse(local), { incdirs: ['../design'], files: ['../design/a.sv', '../b.sv'] });
+  assert.ok(/^-f design\.f$/m.test(F.filesText()) && /^-f tb\.f$/m.test(F.filesText()));
+  assert.ok(!/^-f tb\.f$/m.test(F.filesText({ includeTb: false })));
+});
+
 console.log('Identification and expression templates');
 const IDF = R('src/dv/identify.js'), ETM = R('src/dv/exprtemplates.js');
 const mk = (name, ports) => ({ name, ports: ports.map(([n, d, w]) => ({ name: n, dir: d, width: w || 1 })) });

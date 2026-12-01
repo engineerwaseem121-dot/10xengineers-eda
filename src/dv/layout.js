@@ -97,7 +97,7 @@ function hasAnyTb(root) {
  */
 function uvmSub(file, top) {
   const b = path.basename(file);
-  if (b === 'tb_top.sv' || b === 'files.f' || b === 'README.md') return '';
+  if (b === 'tb_top.sv' || b === 'files.f' || b === 'design.f' || b === 'tb.f' || b === 'README.md') return '';
   if (b === top + '_sequences.sv') return 'sequences';
   if (b === top + '_tests.sv') return 'tests';
   if (['run.do', 'Makefile', 'run.sh', 'run.bat'].includes(b)) return 'sim';

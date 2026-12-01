@@ -49,12 +49,21 @@ function plannedFiles(root, cfg, opts) {
   if ((mode === 'pyuvm' || mode === 'all') && !svOnly) {
     for (const [f, c] of Object.entries(require('./pyuvmgen').generate(root, cfg).files)) add(f, c, { pyuvm: true });
   }
+  if (!vhdl) {
+    const flist = require('./flist');
+    add('design.f', flist.projectDesign(cfg));
+    add('read_design.py', flist.readDesignPy());
+  }
   if (mode !== 'uvm' && mode !== 'vhdl' && mode !== 'cocotb' && mode !== 'pyuvm') {
     const dir = L.DIRS.simpleSv;
+    const flist = require('./flist');
     const tbRel = `${dir}/tb_${cfg.dut.top}.sv`;
     add(tbRel, tb.genTb(cfg, model, dut, {}));
     if (cfg.options.assertions) add(`${dir}/sva_${cfg.dut.top}.sv`, tb.genSva(cfg, model, dut));
-    add(`${dir}/files.f`, tb.fileList(cfg, root, tbRel));
+    const tbFiles = [`tb_${cfg.dut.top}.sv`].concat(cfg.options.assertions ? [`sva_${cfg.dut.top}.sv`] : []);
+    add(`${dir}/design.f`, flist.retarget(flist.projectDesign(cfg), '..'));
+    add(`${dir}/tb.f`, flist.tbText(tbFiles, ['.']));
+    add(`${dir}/files.f`, flist.filesText());
   }
   if ((mode === 'uvm' || mode === 'both' || mode === 'all') && !svOnly) {
     const uvmgen = require('../uvmgen');
@@ -75,7 +84,7 @@ function plannedFiles(root, cfg, opts) {
   if (model) add('testplan/testplan.yaml', plan.mergePlan(fs.existsSync(tpPath) ? read(tpPath) : null, cfg, model));
   // vendored engine so make / CI work without the extension
   if (opts.engineSrc) {
-    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
+    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'dv/flist.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
     for (const f of list) {
       const src = path.join(opts.engineSrc, f);
       if (fs.existsSync(src)) add('.dvflow/' + (f.startsWith('dv/') ? 'engine/' + f.slice(3) : f), read(src), { engine: true });
@@ -387,6 +396,10 @@ async function regress(root, o) {
   for (const u of unsupported) log(`!! UNSUPPORTED: ${u.what} is ${u.state} on ${u.simulator}${u.alternatives.length ? `; supported by ${u.alternatives.join(', ')}` : '; no other configured simulator supports it'} — continuing without it`);
   const token = o.token;
   const env = sim.licenseEnv(simId, ov);
+  if (!vhdl && !o.bug && !o.dutFiles) {
+    const synced = require('./flist').syncCopies(root);
+    if (synced.length) log(`# design.f refreshed in ${synced.join(', ')} from design.f`);
+  }
   for (const c of configs) {
     if (token && token.isCancellationRequested) break;
     const bdir = path.join(runDir, 'build', c.name);
@@ -422,7 +435,12 @@ async function regress(root, o) {
         // paths relative to the project (every compile runs there): a folder name with spaces above the project
         // then never reaches the simulator's file-list parser, which splits on whitespace
         const relp = p => { const r = path.relative(root, p); return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : p; };
-        const fl = [...cfg.dut.incdirs.map(d => '+incdir+' + relp(path.resolve(root, d))), ...(o.compileFiles || cfg.dut.files).map(f => relp(stage(f))), ...(assertions ? [relp(path.join(bdir, `sva_${cfg.dut.top}.sv`))] : []), relp(tbFile)].map(x => x.replace(/\\/g, '/'));
+        // Normal runs take RTL from design.f, so a file added there is compiled without editing the Makefile.
+        // Bug injection, mutation and an explicit compile list keep using the files they were given.
+        const listed = (!o.compileFiles && !o.bug && !o.dutFiles) ? require('./flist').readProject(root) : null;
+        const srcFiles = o.compileFiles || (listed && listed.files.length ? listed.files : cfg.dut.files);
+        const srcIncs = (listed && listed.files.length ? listed.incdirs : cfg.dut.incdirs) || [];
+        const fl = [...srcIncs.map(d => '+incdir+' + relp(path.resolve(root, d))), ...srcFiles.map(f => relp(stage(f))), ...(assertions ? [relp(path.join(bdir, `sva_${cfg.dut.top}.sv`))] : []), relp(tbFile)].map(x => x.replace(/\\/g, '/'));
         fs.writeFileSync(path.join(bdir, 'files.f'), fl.join('\n') + '\n');
         b.model = model;
         ctx = { root, outDir: bdir, tbTop: `tb_${cfg.dut.top}`, fileList: path.join(bdir, 'files.f'), t: det.tools, cov, assertions, container: !!det.container };

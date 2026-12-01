@@ -613,25 +613,20 @@ ${all.map(p => `    ${decl(p).replace(/^logic/, 'wire')} ${p.name} = ${n}_vif.${
 endmodule
 `);
 
-  /* ---------------- source list (paths relative to uvm/; compile from uvm/) */
+  /* ---------------- source lists (paths relative to uvm/; compile from uvm/ with vlog -f files.f) */
   const rtl = (opts.rtlFiles || []).map(p => p.replace(/\\/g, '/'));
   const flat = opts.layout === 'flat';
   const at = (sub, file) => (flat || !sub ? file : sub + '/' + file);
-  files['files.f'] = [
-    '// 10xEngineers EDA source list — edit freely, or use "10xEngineers EDA: Add Files to Source List"',
-    '// paths are relative to the uvm/ folder: compile from there (vlog -f files.f)',
-    '+incdir+.',
-    ...(flat ? [] : ['+incdir+components', '+incdir+sequences', '+incdir+tests']),
-    ...[...new Set(rtl.map(p => p.includes('/') ? '+incdir+' + p.slice(0, p.lastIndexOf('/')) : null).filter(Boolean))],
-    '// ---- RTL',
-    ...rtl,
-    '// ---- verification',
+  const flist = (() => { try { return require('./dv/flist'); } catch (e) { return require('./engine/flist'); } })();
+  const rtlInc = [...new Set(rtl.map(p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : null).filter(Boolean))];
+  files['design.f'] = flist.localDesign(rtl, rtlInc);
+  files['tb.f'] = flist.tbText([
     at('components', `${n}_if.sv`),
     at('components', `${n}_pkg.sv`),
     ...(f.assertions && dutName ? [at('components', `${n}_assertions.sv`)] : []),
-    'tb_top.sv',
-    ''
-  ].join('\n');
+    'tb_top.sv'
+  ], flat ? ['.'] : ['.', 'components', 'sequences', 'tests']);
+  files['files.f'] = flist.filesText();
 
   /* ---------------- Questa scripts */
   if (f.questa) {
@@ -647,6 +642,26 @@ if {[info exists env(UVM_HOME)]} { set UVMINC "+incdir+$env(UVM_HOME)/src" }
 set HERE [file dirname [file normalize [info script]]]
 # the source list is relative to the uvm/ folder (one level up from sim/)
 if {[file exists $HERE/files.f]} { set UVMDIR $HERE } else { set UVMDIR [file dirname $HERE] }
+# Refresh design.f from the project list so a new RTL line in ../design.f is picked up (paths there are relative to the project).
+if {[file exists $UVMDIR/../design.f]} {
+  set _in [open $UVMDIR/../design.f r]
+  set _out [open $UVMDIR/design.f w]
+  puts $_out "// Refreshed from ../design.f. Add RTL there, one path per line."
+  while {[gets $_in _line] >= 0} {
+    set _s [string trim $_line]
+    if {$_s eq "" || [string match "//*" $_s] || [string match "#*" $_s] || [string match "-f *" $_s]} { continue }
+    if {[string match "+incdir+*" $_s]} {
+      set _d [string range $_s 8 end]
+      if {[string match "../*" $_d] || [string match "/*" $_d] || [regexp {^[A-Za-z]:} $_d]} { puts $_out "+incdir+$_d" } else { puts $_out "+incdir+../$_d" }
+    } elseif {[string match "../*" $_s] || [string match "/*" $_s] || [regexp {^[A-Za-z]:} $_s]} {
+      puts $_out $_s
+    } else {
+      puts $_out "../$_s"
+    }
+  }
+  close $_in
+  close $_out
+}
 if {[info exists env(WORKLIB)]} { set WORK $env(WORKLIB) } else { set WORK $UVMDIR/work }
 
 if {![info exists env(NOCOMPILE)]} {
@@ -735,7 +750,9 @@ ${f.assertions && dutName ? `| ${at('components', '')}${n}_assertions.sv | SVA b
 | ${at('components', '')}${n}_env.sv | Environment |
 ${f.scoreboard ? `| ${at('components', '')}${n}_scoreboard.sv | Scoreboard + reference model \`predict()\` |\n` : ''}${f.coverage ? `| ${at('components', '')}${n}_coverage.sv | Functional coverage (covergroups) |\n` : ''}| ${at('tests', '')}${n}_tests.sv | base / scenario / random / closure tests |
 | ${at('components', '')}${n}_pkg.sv | Package: includes all of the above |
-| files.f | Source list (RTL + testbench), relative to this folder |
+| design.f | RTL file list (refreshed from ../design.f — add a design file there) |
+| tb.f | Testbench file list |
+| files.f | Both lists (\`-f design.f\` and \`-f tb.f\`) |
 ${f.questa ? `| ${at('sim', '')}run.do / Makefile / run.sh / run.bat | Questa scripts (Windows + Linux) |\n` : ''}
 ## Run
 - In VS Code / Cursor: **10xEngineers EDA: Run Questa Simulation**. It compiles, runs, writes the UCDB, produces a report and opens the coverage dashboard.

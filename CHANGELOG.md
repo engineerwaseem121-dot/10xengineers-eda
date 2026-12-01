@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.0
+- **Two file lists in every testbench folder.** `tb_sv/`, `uvm/`, `tb_cocotb/` and `pyuvm/` each contain `design.f` (RTL), `tb.f` (that testbench) and `files.f` (`-f design.f` then `-f tb.f`, so one list still compiles).
+- **Add a design file in one place.** The project `design.f` is the RTL list. A run refreshes each folder's `design.f` from it, and the cocotb/pyuvm Makefiles read it through `read_design.py`. Adding a source does not require editing a Makefile.
+
 ## 0.25.0
 - **Four testbench folders.** Generate Testbench now writes `tb_sv/` (pure SystemVerilog), `tb_cocotb/` (the same scenarios in cocotb), `uvm/` (SystemVerilog UVM) and `pyuvm/` (the same UVM shape in Python). Older folder names (`simple_sv_tb/`, `uvm_tb/`, `cocotb_simple_tb/`, `pyuvm_tb/`, and the pre-0.20 `tb/` / `cocotb/`) are still found and can still be run.
 - **UVM layout matches a hand-written project.** `tb_top.sv` and `files.f` sit at the `uvm/` root. Building blocks (package, interface, driver, monitor, agent, scoreboard, coverage) are in `components/`, stimulus in `sequences/`, tests in `tests/`, and Questa scripts in `sim/`.

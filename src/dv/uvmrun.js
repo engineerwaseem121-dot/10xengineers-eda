@@ -100,6 +100,8 @@ async function run(root, cfg, o) {
   const L = require('./layout');
   const uvmDir = path.join(root, L.uvmDir(root));
   if (!fs.existsSync(path.join(uvmDir, 'files.f'))) throw Object.assign(new Error(`${L.uvmDir(root)}/files.f not found — generate the testbench in "UVM" or "Both" mode first.`), { exitCode: 3 });
+  const synced = require('./flist').syncCopies(root);
+  if (synced.length) log(`# design.f refreshed in ${synced.join(', ')} from design.f`);
   if (!UVM_SIMS.includes(simId)) throw Object.assign(new Error(`'${simId}' cannot run UVM. Use one of: ${UVM_SIMS.join(', ')}`), { exitCode: 3 });
   const ov = (o.override || {})[simId] || {};
   // first run without local tools: download the Docker image (once, with progress) before choosing the simulator
