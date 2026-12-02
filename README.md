@@ -6,7 +6,7 @@
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/WaseemAbbas.10xengineer-eda?color=0e639c)](https://marketplace.visualstudio.com/items?itemName=WaseemAbbas.10xengineer-eda)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.txt)
 
-![From one RTL file to a verified block](images/flow-diagram.png)
+![From one RTL file to a verified block](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/flow-diagram.png)
 
 ## Highlights
 
@@ -32,7 +32,7 @@
 
 New to it? The first-run wizard picks a start path (demo, new RTL, existing repo, or library). **Create Demo Project** opens a guided tour; **Help → Welcome → 10x EDA** walks through each step.
 
-![What happens when you press Run](images/docker-first-run.png)
+![What happens when you press Run](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/docker-first-run.png)
 
 ## Walkthrough: one design, seven steps
 
@@ -40,10 +40,10 @@ A mod-10 counter on QuestaSim, from RTL to a verified block. Each picture is a f
 
 | | |
 |---|---|
-| ![Select the DUT](images/walkthrough/1-select-dut.jpg) **1 · Select the DUT.** Ports, clock and reset are read from the RTL | ![Generate](images/walkthrough/2-generate.jpg) **2 · Generate** the SV, UVM and cocotb testbenches and the test plan |
-| ![Test plan](images/walkthrough/3-testplan-excel.jpg) **3 · Review the test plan:** requirements, scenarios and bins, in Excel inside VS Code | ![Regression](images/walkthrough/4-regression.jpg) **4 · Run the regression.** Every test × seed runs in its own folder |
-| ![Dashboard](images/walkthrough/5-dashboard.jpg) **5 · Review the dashboard:** pass rate, coverage, checks and run time | ![Coverage](images/walkthrough/6-coverage.jpg) **6 · Close coverage:** which test hit which bin, and the holes |
-| ![Test plan updated](images/walkthrough/7-testplan-updated.jpg) **7 · Test plan updated:** PASS / FAIL and COVERED for every scenario | |
+| ![Select the DUT](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/walkthrough/1-select-dut.jpg) **1 · Select the DUT.** Ports, clock and reset are read from the RTL | ![Generate](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/walkthrough/2-generate.jpg) **2 · Generate** the SV, UVM and cocotb testbenches and the test plan |
+| ![Test plan](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/walkthrough/3-testplan-excel.jpg) **3 · Review the test plan:** requirements, scenarios and bins, in Excel inside VS Code | ![Regression](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/walkthrough/4-regression.jpg) **4 · Run the regression.** Every test × seed runs in its own folder |
+| ![Dashboard](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/walkthrough/5-dashboard.jpg) **5 · Review the dashboard:** pass rate, coverage, checks and run time | ![Coverage](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/walkthrough/6-coverage.jpg) **6 · Close coverage:** which test hit which bin, and the holes |
+| ![Test plan updated](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/walkthrough/7-testplan-updated.jpg) **7 · Test plan updated:** PASS / FAIL and COVERED for every scenario | |
 
 **Step by step:**
 
@@ -84,19 +84,19 @@ Every design has a `SPEC.md` and RTL proven against it by its own self-check. **
 - By default a waveform is written only for a failing test, which is re-run with the same seed.
 - The dashboard has a test × seed grid, a run panel with log and waveform, coverage, traceability, failures, history and compare, all searchable with `Ctrl+K`.
 
-![Dashboard](images/demo/01-dashboard-overview.png)
+![Dashboard](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/demo/01-dashboard-overview.png)
 
 ### Coverage and the test plan
 - Functional coverage bins, and code coverage (line, branch, expression, toggle) on Verilator or Questa, with the uncovered lines listed.
 - The cocotb and pyuvm flows report functional coverage too (attributed from the scenarios each run executed — not per-condition covergroup sampling; run the UVM testbench on Questa / VCS for sampled covergroups), and Verilator code coverage with `dvflow cocotb|pyuvm --cov both` (needs `SIM=verilator`).
 - `testplan/testplan.yaml` and `testplan/testplan.xlsx` are updated after every run with PASS / FAIL, bins hit and the reason for every non-pass. The Excel file opens inside VS Code.
 
-![Excel test plan in VS Code](images/demo/12-excel-testplan.png)
+![Excel test plan in VS Code](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/demo/12-excel-testplan.png)
 
 ### Debug: the waveform viewer, step by step
 The built-in waveform viewer opens `.vcd` directly (and `.fst` / `.lxt` through GTKWave's converters) — no external tool to launch. When a regression fails, **Failure triage** opens it for you at the exact signal and time of the mismatch.
 
-![Waveform with decoders](images/demo/07-waveform-decoders.png)
+![Waveform with decoders](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/demo/07-waveform-decoders.png)
 
 1. **Open a waveform.** Double-click a `.vcd`, or use **DV: Open Waveform**. From the dashboard, a failing run opens its wave at the failing time automatically.
 2. **Add signals.** Pick signals from the scope tree, or type in the search box with wildcards and bit-ranges (for example `bus_*` or `addr[7:0]`). The viewer remembers what you added, and you can import an existing GTKWave `.gtkw` layout.
@@ -112,11 +112,11 @@ APB, AHB-Lite, AXI4-Lite, AXI-Stream, Wishbone, SPI, SPI-Flash, I²C, UART, RISC
 ### Formal, sign-off and testbench quality
 **DV: Sign-off Check** runs lint, Yosys synthesis (latches, logic depth), equivalence checking, gate-level simulation of your testbench on the netlist, and a SymbiYosys proof that the DUT matches the spec for every input. **DV: Mutation Test** plants bugs and reports how many your tests catch.
 
-![Sign-off report: lint and synthesis](images/demo/10-signoff.png)
+![Sign-off report: lint and synthesis](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/demo/10-signoff.png)
 
 The mutation report scores how many planted bugs the tests catch, and explains survivors — a surviving `posedge → negedge`, for example, is a clock-polarity flip that is usually indistinguishable to a testbench, not a real coverage hole.
 
-![Mutation report with the mutation score and survivor explanation](images/demo/11-mutation.png)
+![Mutation report with the mutation score and survivor explanation](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/demo/11-mutation.png)
 
 ### The generated UVM environment
 **DV: Generate Testbench → UVM** writes a complete, runnable environment in `uvm/` (`tb_top.sv` at the root, with `components/`, `sequences/`, `tests/` and `sim/`), not a skeleton. Each piece is a real UVM class wired into the usual hierarchy:

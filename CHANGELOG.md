@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.28.0
+- **Marketplace screenshots load.** README images now use their GitHub URLs, so the flow diagram, walkthrough and demo pictures render on the Marketplace page after a manual `.vsix` upload.
+
 ## 0.27.6
 - **A failing pyuvm test fails the run.** The checker still prints `DVFLOW_RESULT FAIL`, then the objection is dropped and the assertion is raised, so cocotb does not report a pass.
 - **Functional coverage is reported once.** `cov_report()` prints `DVFLOW_FUNCCOV` and writes the YAML a single time. The dashboard note includes that library percentage.
