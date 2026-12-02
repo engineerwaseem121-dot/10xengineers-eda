@@ -2,6 +2,7 @@
 
 ## 0.29.1
 - **UVM on Verilator collects covergroups and code coverage.** Verilator >= 5.036 samples the generated covergroup (`coverpoint` and `cross`) into `coverage.dat`. The dashboard reports that bin percentage next to line, branch and toggle coverage. Older Verilator still gets code coverage; the covergroup is compiled out with `DVFLOW_NO_COVERGROUP`.
+- **README lists every supported tool, testbench, waveform feature, and flow.** The Marketplace description shows which simulator runs which testbench, and what the waveform viewer and sign-off flow include.
 
 ## 0.29.0
 - **Generated projects include the expression engine.** `.dvflow/engine` now copies `exprtemplates.js`, `expr.js`, `identify.js`, `library.js` and `bustemplate.js`, so `./dvflow.sh capabilities` loads.

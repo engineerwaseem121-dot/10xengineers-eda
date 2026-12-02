@@ -161,15 +161,59 @@ my_block/
 └── runs/<run-id>/       logs, waves, results.json, junit.xml, dashboard
 ```
 
-## Supported tools
+## What it supports
 
-| Tool | How it is used |
+Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1`, or from your own installation. QuestaSim / ModelSim and Synopsys VCS use your installation and license (**DV: Configure Simulators**, **DV: Check Tools**). Windows uses Docker Desktop or Docker Engine in WSL. Linux uses Docker directly. The editor is VS Code.
+
+### Simulators
+
+| Tool | Testbenches | Coverage |
+|---|---|---|
+| Icarus Verilog 12 | SystemVerilog, cocotb, pyuvm | Functional bins from the scenarios the run executed |
+| Verilator 5.054 | SystemVerilog, UVM, cocotb, pyuvm | Code coverage (line, branch, toggle). UVM covergroups from Verilator 5.036 up |
+| QuestaSim / ModelSim | SystemVerilog, VHDL, UVM | Code coverage and SV covergroups |
+| Synopsys VCS | SystemVerilog, VHDL, UVM | Code coverage and SV covergroups |
+| GHDL | VHDL | VHDL asserts, VCD and GHW waveforms |
+
+The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0.
+
+### Testbenches
+
+| Testbench | Folder | Icarus | Verilator | Questa | VCS | GHDL |
+|---|---|---|---|---|---|---|
+| SystemVerilog | `tb_sv/` | Yes | Yes | Yes | Yes | VHDL designs |
+| UVM | `uvm/` | | Yes | Yes | Yes | |
+| cocotb | `tb_cocotb/` | Yes | Yes | | | |
+| pyuvm | `pyuvm/` | Yes | Yes | | | |
+
+### Waveform viewer
+
+The viewer opens `.vcd` inside VS Code. `.fst` and `.lxt` open through the GTKWave converters.
+
+| Feature | Supported |
 |---|---|
-| Icarus Verilog 12, Verilator 5.054 (+ UVM), Yosys, SymbiYosys, GHDL, cocotb 2.1 | From the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools`, or your own installation |
-| QuestaSim / ModelSim, Synopsys VCS | From your installation and license (**DV: Configure Simulators**, **DV: Check Tools**) |
-| Platforms | Windows (Docker Desktop or Docker Engine in WSL) and Linux; VS Code |
+| Add signals, search, bit ranges, and keep the layout | Yes |
+| Values in binary, hex, decimal, and ASCII | Yes |
+| Protocol decoders: APB, AHB-Lite, AXI4-Lite, AXI-Stream, Wishbone, SPI, SPI-Flash, I²C, UART, RISC-V trace, valid/ready | Yes |
+| Protocol rule checks on those buses | Yes |
+| Wave diff, raw values or decoded transactions | Yes |
+| X-trace back to the RTL line that produced an X | Yes |
+| FSM state names and switching activity | Yes |
 
-Every step is also a terminal command, for make and CI: `dvflow init`, `regress`, `uvm`, `cocotb`, `signoff`, `mutate`, `library`, `new`, `check-tools`, `toolchain`.
+### Features
+
+| Feature | Supported |
+|---|---|
+| Generate all four testbenches from the DUT | Yes |
+| Design library: 106 designs, each with a spec | Yes |
+| Test plan YAML and Excel, updated after every run | Yes |
+| Dashboard: tests, seeds, coverage, failures, history | Yes |
+| Lint (Verilator) and synthesis (Yosys) | Yes |
+| Formal proof (SymbiYosys) and gate-level simulation | Yes |
+| Mutation test | Yes |
+| Docker toolchain, so the open-source tools install with the image | Yes |
+
+Every step is also a terminal command, for make and CI: `dvflow init`, `regress`, `uvm`, `cocotb`, `pyuvm`, `signoff`, `mutate`, `library`, `new`, `check-tools`, `toolchain`.
 
 ## Main commands
 
