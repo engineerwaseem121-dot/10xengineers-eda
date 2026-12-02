@@ -556,21 +556,26 @@ const SIM = R('src/dv/sim.js');
 const UR = R('src/dv/uvmrun.js');
 const VC = R('src/dv/vcov.js');
 const UG = R('src/uvmgen.js');
-t('Verilator UVM does not claim SV covergroups', () => {
-  assert.strictEqual(SIM.ADAPTERS.verilator.caps('Verilator 5.054 2026-11-01 rev v5.054').simulator_covergroups, 'unsupported');
+t('Verilator >= 5.036 claims SV covergroups', () => {
+  assert.strictEqual(SIM.ADAPTERS.verilator.caps('Verilator 5.054 2026-11-01 rev v5.054').simulator_covergroups, 'yes');
   assert.strictEqual(SIM.ADAPTERS.verilator.caps('Verilator 5.054 2026-11-01 rev v5.054').code_coverage, 'yes');
+  assert.match(SIM.ADAPTERS.verilator.caps('Verilator 5.020').simulator_covergroups, /unsupported/);
 });
-t('UVM Verilator coverage is code only', () => {
+t('UVM Verilator coverage collects code and covergroups together', () => {
   const both = UR.verilatorCoverage('Verilator 5.054', { code: true, functional: true });
   assert.deepStrictEqual(both.args, ['--coverage']);
   const fun = UR.verilatorCoverage('Verilator 5.054', { code: false, functional: true });
-  assert.deepStrictEqual(fun.args, []);
+  assert.deepStrictEqual(fun.args, ['--coverage']);
+  const old = UR.verilatorCoverage('Verilator 5.020', { code: true, functional: true });
+  assert.deepStrictEqual(old.args, ['--coverage', '+define+DVFLOW_NO_COVERGROUP']);
 });
-t('generated UVM covergroup is compiled out on Verilator', () => {
+t('generated UVM covergroup is compiled on Verilator 5.036+', () => {
   const g = UG.generate({ name: 'adder', features: { coverage: true } });
   const sv = g.files['components/adder_coverage.sv'] || g.files['adder_coverage.sv'];
-  assert.ok(sv.includes('ifndef VERILATOR'));
+  assert.ok(sv.includes('ifndef DVFLOW_NO_COVERGROUP'));
+  assert.ok(!sv.includes('ifndef VERILATOR'));
   assert.ok(sv.includes('covergroup adder_cg'));
+  assert.ok(sv.includes('get_inst_coverage'));
 });
 t('engine copy list includes the expression modules', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'dv', 'runner.js'), 'utf8');
@@ -592,6 +597,9 @@ t('coverage.dat covergroup bins are not counted as code coverage', () => {
   assert.strictEqual(cg.groups[0].name, 'adder_cg');
   const code = pts.filter(p => p.page === 'v_line');
   assert.strictEqual(code.length, 2);
+  const real = VC.parseDat(rec({ t: 'covergroup', page: 'v_covergroup/$unit::cov_c::cg', f: 'tb.sv', l: '7', B: 'auto_0', h: '$unit::cov_c::cg.cp_a.auto_0' }, 1));
+  assert.strictEqual(real[0].bin, 'auto_0');
+  assert.strictEqual(VC.covergroupsOf(real).bins.total, 1);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

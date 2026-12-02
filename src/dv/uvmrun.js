@@ -43,13 +43,27 @@ function findUvmHome() {
   return '';
 }
 
+/** Verilator >= 5.036 samples SV covergroups into coverage.dat (t=covergroup) alongside line/branch/toggle. */
+function covergroupsSupported(version) {
+  const m = /Verilator\s+(\d+)\.(\d+)/.exec(version || '');
+  if (!m) return false;
+  const major = +m[1], minor = +m[2];
+  return major > 5 || (major === 5 && minor >= 36);
+}
+
 /**
- * Verilator UVM collects code coverage only (--coverage). SV covergroups stay behind `ifndef VERILATOR`.
+ * Code coverage and, on Verilator >= 5.036, SV covergroups. Both come from --coverage.
+ * Older Verilator still gets code coverage; the covergroup is compiled out with DVFLOW_NO_COVERGROUP.
  * returns { args, note }
  */
 function verilatorCoverage(version, cov) {
-  if (!cov || !cov.code) return { args: [], note: '' };
-  return { args: ['--coverage'], note: `Verilator ${version || ''} UVM code coverage (line/branch/toggle). SV covergroups are not sampled on Verilator.` };
+  if (!cov || (!cov.code && !cov.functional)) return { args: [], note: '' };
+  const cg = covergroupsSupported(version);
+  const args = ['--coverage'].concat(cg ? [] : ['+define+DVFLOW_NO_COVERGROUP']);
+  const note = cg
+    ? `Verilator ${version || ''} UVM code coverage (line/branch/toggle) and SV covergroups.`
+    : `Verilator ${version || ''} UVM code coverage (line/branch/toggle). SV covergroups need Verilator >= 5.036.`;
+  return { args, note };
 }
 
 function steps(simId, t, ctx) {

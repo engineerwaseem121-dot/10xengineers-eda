@@ -202,7 +202,8 @@ const VERILATOR = {
     const timing = major >= 5;
     if (!m) return { lightweight: 'unknown until installed (needs Verilator >= 5)', vhdl: 'unsupported', uvm: 'unsupported', code_coverage: 'unknown until installed', functional_coverage: 'tb', simulator_covergroups: 'unsupported', assertions: 'unknown until installed', waveforms: 'unknown until installed' };
     const uvmOk = major > 5 || (major === 5 && +m[2] >= 36);   // UVM runs on Verilator >= 5.036 (UVM runner, experimental)
-    return { lightweight: timing ? 'yes' : 'unsupported (needs Verilator >= 5 for --timing)', vhdl: 'unsupported', uvm: uvmOk ? 'experimental (Verilator ≥ 5.036 with the UVM runner)' : 'unsupported (needs Verilator ≥ 5.036)', code_coverage: 'yes', functional_coverage: 'tb', simulator_covergroups: 'unsupported', assertions: 'partial (immediate assertions; limited concurrent SVA)', waveforms: 'yes' };
+    const covergroups = uvmOk ? 'yes' : 'unsupported (needs Verilator >= 5.036)';
+    return { lightweight: timing ? 'yes' : 'unsupported (needs Verilator >= 5 for --timing)', vhdl: 'unsupported', uvm: uvmOk ? 'experimental (Verilator ≥ 5.036 with the UVM runner)' : 'unsupported (needs Verilator ≥ 5.036)', code_coverage: 'yes', functional_coverage: 'tb', simulator_covergroups: covergroups, assertions: 'partial (immediate assertions; limited concurrent SVA)', waveforms: 'yes' };
   },
   build(ctx) {
     const v = ctx.t[IS_WIN ? 'verilator_bin' : 'verilator'];

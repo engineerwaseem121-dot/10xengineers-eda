@@ -87,7 +87,7 @@ Every design has a `SPEC.md` and RTL proven against it by its own self-check. **
 ![Dashboard](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/demo/01-dashboard-overview.png)
 
 ### Coverage and the test plan
-- Functional coverage bins, and code coverage (line, branch, expression, toggle) on Verilator or Questa, with the uncovered lines listed. A UVM run on Verilator collects that same code coverage. SV covergroups are sampled on Questa and VCS.
+- Functional coverage bins, and code coverage (line, branch, expression, toggle) on Verilator or Questa, with the uncovered lines listed. A UVM run on Verilator >= 5.036 collects that same code coverage and samples the generated SV covergroup. Questa and VCS still sample covergroups too.
 - The cocotb and pyuvm flows sample functional coverage with cocotb-coverage (`CoverPoint` / `CoverCross`) and print `DVFLOW_FUNCCOV`. Verilator code coverage is `dvflow cocotb|pyuvm --cov both` (needs `SIM=verilator`).
 - `testplan/testplan.yaml` and `testplan/testplan.xlsx` are updated after every run with PASS / FAIL, bins hit and the reason for every non-pass. The Excel file opens inside VS Code.
 

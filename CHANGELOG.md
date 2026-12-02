@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.1
+- **UVM on Verilator collects covergroups and code coverage.** Verilator >= 5.036 samples the generated covergroup (`coverpoint` and `cross`) into `coverage.dat`. The dashboard reports that bin percentage next to line, branch and toggle coverage. Older Verilator still gets code coverage; the covergroup is compiled out with `DVFLOW_NO_COVERGROUP`.
+
 ## 0.29.0
 - **Generated projects include the expression engine.** `.dvflow/engine` now copies `exprtemplates.js`, `expr.js`, `identify.js`, `library.js` and `bustemplate.js`, so `./dvflow.sh capabilities` loads.
 - **cocotb-coverage is required.** Generated cocotb and pyuvm testbenches import it directly. `CoverPoint` decorators sit above `CoverCross`, so the cross can resolve the point names. A missing library fails at import instead of printing `DVFLOW_FUNCCOV n/a`.

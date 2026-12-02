@@ -323,8 +323,8 @@ class ${n}_coverage extends uvm_subscriber #(${n}_seq_item);
   ${n}_seq_item tr;
 ${C.covMembers || ''}
   int unsigned n_sampled;
-  // Covergroups are sampled on Questa / VCS. Verilator compiles them out; code coverage still comes from --coverage.
-§ifndef VERILATOR
+  // Covergroups are sampled on Questa, VCS, and Verilator >= 5.036. An older Verilator build passes +define+DVFLOW_NO_COVERGROUP.
+§ifndef DVFLOW_NO_COVERGROUP
   covergroup ${n}_cg;
     option.per_instance = 1;
     option.name = "${n}_cg";
@@ -334,7 +334,7 @@ ${C.cov ? C.cov : cps.map(p => { const b = binsFor(p); return `    cp_${p.name}:
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
-§ifndef VERILATOR
+§ifndef DVFLOW_NO_COVERGROUP
     ${n}_cg = new();
 §endif
   endfunction
@@ -342,16 +342,16 @@ ${C.cov ? C.cov : cps.map(p => { const b = binsFor(p); return `    cp_${p.name}:
   virtual function void write(${n}_seq_item t);
     tr = t;
     n_sampled++;
-${C.covPre || ''}§ifndef VERILATOR
+${C.covPre || ''}§ifndef DVFLOW_NO_COVERGROUP
     ${n}_cg.sample();
 §endif
   endfunction
 
   virtual function void report_phase(uvm_phase phase);
-§ifndef VERILATOR
+§ifndef DVFLOW_NO_COVERGROUP
     §uvm_info(get_type_name(), $sformatf("${n}_cg coverage = %0.2f%% (%0d samples)", ${n}_cg.get_inst_coverage(), n_sampled), UVM_LOW)
 §else
-    §uvm_info(get_type_name(), $sformatf("covergroup ${n}_cg not collected on Verilator (%0d samples seen); run on Questa/VCS for covergroup coverage", n_sampled), UVM_LOW)
+    §uvm_info(get_type_name(), $sformatf("covergroup ${n}_cg not collected (%0d samples seen); this Verilator is older than 5.036", n_sampled), UVM_LOW)
 §endif
   endfunction
 endclass

@@ -29,7 +29,7 @@ function parseDat(text) {
     const kv = {};
     for (const part of m[1].split('\x01')) { const i = part.indexOf('\x02'); if (i > 0) kv[part.slice(0, i)] = part.slice(i + 1); }
     const page = kv.page || '';
-    pts.push({ file: kv.f || '', line: +(kv.l || 0), page: page.split('/')[0], group: page.includes('/') ? page.split('/').slice(1).join('/') : '', comment: kv.o || '', hier: kv.h || '', bin: kv.bin || '', type: kv.t || kv.type || '', count: +m[2] });
+    pts.push({ file: kv.f || '', line: +(kv.l || 0), page: page.split('/')[0], group: page.includes('/') ? page.split('/').slice(1).join('/') : '', comment: kv.o || '', hier: kv.h || '', bin: kv.bin || kv.B || '', type: kv.t || kv.type || '', count: +m[2] });
   }
   return pts;
 }
@@ -37,7 +37,7 @@ function parseDat(text) {
 const isDutFile = (f, dutFiles) => { const b = path.basename(String(f).replace(/\\/g, '/')).toLowerCase(); return dutFiles.some(d => path.basename(String(d).replace(/\\/g, '/')).toLowerCase() === b); };
 
 /** A covergroup / coverpoint / cross bin written by Verilator >= 5.050 (page v_funccov, or t=funccov). */
-function isCovergroup(p) { return p.page === 'v_funccov' || p.type === 'funccov' || p.type === 'covergroup'; }
+function isCovergroup(p) { return p.page === 'v_funccov' || p.page === 'v_covergroup' || p.type === 'funccov' || p.type === 'covergroup'; }
 
 /**
  * Covergroup bins from a parsed coverage.dat. One record is one bin; a bin is hit when its count is > 0.
