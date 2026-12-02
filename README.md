@@ -8,6 +8,80 @@
 
 ![From one RTL file to a verified block](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/flow-diagram.png)
 
+## What it supports
+
+Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1`, or from your own installation. QuestaSim / ModelSim and Synopsys VCS use your installation and license (**DV: Configure Simulators**, **DV: Check Tools**). Windows uses Docker Desktop or Docker Engine in WSL. Linux uses Docker directly. The editor is VS Code.
+
+### Simulators
+
+<table>
+<thead>
+<tr><th>Tool</th><th>Testbenches</th><th>Coverage</th></tr>
+</thead>
+<tbody>
+<tr><td>Icarus Verilog 12</td><td>SystemVerilog, cocotb, pyuvm</td><td>Functional bins from the scenarios the run executed</td></tr>
+<tr><td>Verilator 5.054</td><td>SystemVerilog, UVM, cocotb, pyuvm</td><td>Code coverage (line, branch, toggle). UVM covergroups from Verilator 5.036 up</td></tr>
+<tr><td>QuestaSim / ModelSim</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
+<tr><td>Synopsys VCS</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
+<tr><td>GHDL</td><td>VHDL</td><td>VHDL asserts, VCD and GHW waveforms</td></tr>
+</tbody>
+</table>
+
+The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0.
+
+### Testbenches
+
+<table>
+<thead>
+<tr><th>Testbench</th><th>Folder</th><th>Icarus</th><th>Verilator</th><th>Questa</th><th>VCS</th><th>GHDL</th></tr>
+</thead>
+<tbody>
+<tr><td>SystemVerilog</td><td><code>tb_sv/</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>VHDL designs</td></tr>
+<tr><td>UVM</td><td><code>uvm/</code></td><td></td><td>Yes</td><td>Yes</td><td>Yes</td><td></td></tr>
+<tr><td>cocotb</td><td><code>tb_cocotb/</code></td><td>Yes</td><td>Yes</td><td></td><td></td><td></td></tr>
+<tr><td>pyuvm</td><td><code>pyuvm/</code></td><td>Yes</td><td>Yes</td><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+
+### Waveform viewer
+
+The viewer opens <code>.vcd</code> inside VS Code. <code>.fst</code> and <code>.lxt</code> open through the GTKWave converters.
+
+<table>
+<thead>
+<tr><th>Feature</th><th>Supported</th></tr>
+</thead>
+<tbody>
+<tr><td>Add signals, search, bit ranges, and keep the layout</td><td>Yes</td></tr>
+<tr><td>Values in binary, hex, decimal, and ASCII</td><td>Yes</td></tr>
+<tr><td>Protocol decoders: APB, AHB-Lite, AXI4-Lite, AXI-Stream, Wishbone, SPI, SPI-Flash, I²C, UART, RISC-V trace, valid/ready</td><td>Yes</td></tr>
+<tr><td>Protocol rule checks on those buses</td><td>Yes</td></tr>
+<tr><td>Wave diff, raw values or decoded transactions</td><td>Yes</td></tr>
+<tr><td>X-trace back to the RTL line that produced an X</td><td>Yes</td></tr>
+<tr><td>FSM state names and switching activity</td><td>Yes</td></tr>
+</tbody>
+</table>
+
+### Features
+
+<table>
+<thead>
+<tr><th>Feature</th><th>Supported</th></tr>
+</thead>
+<tbody>
+<tr><td>Generate all four testbenches from the DUT</td><td>Yes</td></tr>
+<tr><td>Design library: 106 designs, each with a spec</td><td>Yes</td></tr>
+<tr><td>Test plan YAML and Excel, updated after every run</td><td>Yes</td></tr>
+<tr><td>Dashboard: tests, seeds, coverage, failures, history</td><td>Yes</td></tr>
+<tr><td>Lint (Verilator) and synthesis (Yosys)</td><td>Yes</td></tr>
+<tr><td>Formal proof (SymbiYosys) and gate-level simulation</td><td>Yes</td></tr>
+<tr><td>Mutation test</td><td>Yes</td></tr>
+<tr><td>Docker toolchain, so the open-source tools install with the image</td><td>Yes</td></tr>
+</tbody>
+</table>
+
+Every step is also a terminal command, for make and CI: `dvflow init`, `regress`, `uvm`, `cocotb`, `pyuvm`, `signoff`, `mutate`, `library`, `new`, `check-tools`, `toolchain`.
+
 ## Highlights
 
 | | |
@@ -160,60 +234,6 @@ my_block/
 ├── pyuvm/               tb_top.py, tb.f, components/ sequences/ tests/ sim/
 └── runs/<run-id>/       logs, waves, results.json, junit.xml, dashboard
 ```
-
-## What it supports
-
-Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1`, or from your own installation. QuestaSim / ModelSim and Synopsys VCS use your installation and license (**DV: Configure Simulators**, **DV: Check Tools**). Windows uses Docker Desktop or Docker Engine in WSL. Linux uses Docker directly. The editor is VS Code.
-
-### Simulators
-
-| Tool | Testbenches | Coverage |
-|---|---|---|
-| Icarus Verilog 12 | SystemVerilog, cocotb, pyuvm | Functional bins from the scenarios the run executed |
-| Verilator 5.054 | SystemVerilog, UVM, cocotb, pyuvm | Code coverage (line, branch, toggle). UVM covergroups from Verilator 5.036 up |
-| QuestaSim / ModelSim | SystemVerilog, VHDL, UVM | Code coverage and SV covergroups |
-| Synopsys VCS | SystemVerilog, VHDL, UVM | Code coverage and SV covergroups |
-| GHDL | VHDL | VHDL asserts, VCD and GHW waveforms |
-
-The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0.
-
-### Testbenches
-
-| Testbench | Folder | Icarus | Verilator | Questa | VCS | GHDL |
-|---|---|---|---|---|---|---|
-| SystemVerilog | `tb_sv/` | Yes | Yes | Yes | Yes | VHDL designs |
-| UVM | `uvm/` | | Yes | Yes | Yes | |
-| cocotb | `tb_cocotb/` | Yes | Yes | | | |
-| pyuvm | `pyuvm/` | Yes | Yes | | | |
-
-### Waveform viewer
-
-The viewer opens `.vcd` inside VS Code. `.fst` and `.lxt` open through the GTKWave converters.
-
-| Feature | Supported |
-|---|---|
-| Add signals, search, bit ranges, and keep the layout | Yes |
-| Values in binary, hex, decimal, and ASCII | Yes |
-| Protocol decoders: APB, AHB-Lite, AXI4-Lite, AXI-Stream, Wishbone, SPI, SPI-Flash, I²C, UART, RISC-V trace, valid/ready | Yes |
-| Protocol rule checks on those buses | Yes |
-| Wave diff, raw values or decoded transactions | Yes |
-| X-trace back to the RTL line that produced an X | Yes |
-| FSM state names and switching activity | Yes |
-
-### Features
-
-| Feature | Supported |
-|---|---|
-| Generate all four testbenches from the DUT | Yes |
-| Design library: 106 designs, each with a spec | Yes |
-| Test plan YAML and Excel, updated after every run | Yes |
-| Dashboard: tests, seeds, coverage, failures, history | Yes |
-| Lint (Verilator) and synthesis (Yosys) | Yes |
-| Formal proof (SymbiYosys) and gate-level simulation | Yes |
-| Mutation test | Yes |
-| Docker toolchain, so the open-source tools install with the image | Yes |
-
-Every step is also a terminal command, for make and CI: `dvflow init`, `regress`, `uvm`, `cocotb`, `pyuvm`, `signoff`, `mutate`, `library`, `new`, `check-tools`, `toolchain`.
 
 ## Main commands
 

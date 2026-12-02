@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.2
+- **Support tables show in the VS Code extension details.** Simulators, testbenches, the waveform viewer and the other features are HTML tables at the top of the README, so the Extensions details page draws them.
+
 ## 0.29.1
 - **UVM on Verilator collects covergroups and code coverage.** Verilator >= 5.036 samples the generated covergroup (`coverpoint` and `cross`) into `coverage.dat`. The dashboard reports that bin percentage next to line, branch and toggle coverage. Older Verilator still gets code coverage; the covergroup is compiled out with `DVFLOW_NO_COVERGROUP`.
 - **README lists every supported tool, testbench, waveform feature, and flow.** The Marketplace description shows which simulator runs which testbench, and what the waveform viewer and sign-off flow include.
