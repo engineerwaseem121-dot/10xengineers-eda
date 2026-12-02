@@ -17,11 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Pull tools image
-        run: docker pull ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0
+        run: docker pull ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1
       - name: Regress (Icarus)
         env:
           DVFLOW_TOOLCHAIN: container
-          DVFLOW_IMAGE: ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0
+          DVFLOW_IMAGE: ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1
         run: |
           if [ -f Makefile ]; then
             make regress SIM=icarus

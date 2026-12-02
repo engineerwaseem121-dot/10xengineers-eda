@@ -14,7 +14,7 @@ const SIMS = ['icarus', 'verilator'];
 
 function localPyuvm() {
   try {
-    const r = cp.spawnSync('python', ['-c', 'import cocotb, pyuvm'], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
+    const r = cp.spawnSync('python', ['-c', 'import cocotb, pyuvm, cocotb_coverage'], { encoding: 'utf8', windowsHide: true, timeout: 20000 });
     return r.status === 0;
   } catch (e) { return false; }
 }
@@ -58,6 +58,7 @@ async function run(root, cfg, o) {
   }
   const w = where(root);
   if (!w.mode) throw Object.assign(new Error(w.reason), { exitCode: 2 });
+  if (w.mode === 'container') require('./container').requirePythonCoverage();
   const det = w.mode === 'container' ? Object.assign(sim.detect(simId, {}), { source: 'container' }) : sim.detect(simId, {});
   // coverage: functional bins are always attributed (in external.publish); code coverage needs Verilator's --coverage
   const covWant = runner.covMode(o.cov, 'functional');

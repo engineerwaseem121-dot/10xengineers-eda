@@ -324,7 +324,7 @@ function register(context) {
     const c = sim.capabilities(settings()).find(x => x.id === simId);
     // simulators without a code-coverage engine: functional coverage (testbench bins) is all there is
     if (!c || !/^yes/.test(String(c.caps.code_coverage || ''))) return 'functional';
-    const fun = uvm ? 'covergroups (UCDB)' : 'testbench bins';
+    const fun = uvm ? 'covergroups (Questa / VCS)' : 'testbench bins';
     const code = 'statement / branch / condition / expression / toggle / FSM of the DUT';
     const p = await vscode.window.showQuickPick([
       { label: '$(graph) Functional + code coverage', description: `${fun} + ${code}`, v: 'both' },

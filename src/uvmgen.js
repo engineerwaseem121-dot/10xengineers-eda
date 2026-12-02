@@ -323,8 +323,7 @@ class ${n}_coverage extends uvm_subscriber #(${n}_seq_item);
   ${n}_seq_item tr;
 ${C.covMembers || ''}
   int unsigned n_sampled;
-  // Covergroups need Questa / VCS / Xcelium; Verilator ignores them, so they are compiled out there
-  // (the testbench's own bins and the scoreboard still run everywhere).
+  // Covergroups are sampled on Questa / VCS. Verilator compiles them out; code coverage still comes from --coverage.
 §ifndef VERILATOR
   covergroup ${n}_cg;
     option.per_instance = 1;

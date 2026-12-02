@@ -9,18 +9,18 @@
 #   GHDL 4.1.0               VHDL simulation
 #   Yosys 0.33 + SymbiYosys  synthesis / schematics, formal (z3, boolector)
 #   gtkwave CLI tools        fst2vcd / vcd2fst (the waveform viewer is in the extension)
-#   Python 3.12 venv         cocotb 2.1.0, cocotb-bus, cocotb-coverage 1.1.0, pyuvm 5.0.0, pytest, pyyaml
+#   Python 3.12 venv         cocotb 2.1.0, cocotb-bus, cocotb-coverage 2.0, pyuvm 5.0.0, pytest, pyyaml
 #   make, g++, git, ccache
 #
 # Every input is pinned (base images by digest, apt packages by version from the Ubuntu snapshot archive, UVM by
 # commit, Python packages by version), so a rebuild of the same Dockerfile gives the same tools.
 #
-# Build:   docker build -t ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0 container/
+# Build:   docker build -t ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1 container/
 #          (or "10xEngineers EDA: Set Up Open-Source Toolchain" → Build, or  dvflow toolchain build)
 # Check:   docker run --rm ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0 tenx-smoke
 # Versions are recorded in /etc/tenx-eda-tools.json (read by the extension); licences in /usr/share/doc/tenx-eda-tools/.
 
-ARG IMAGE_VERSION=1.0.0
+ARG IMAGE_VERSION=1.0.1
 ARG UBUNTU_IMAGE=ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 ARG VERILATOR_VERSION=v5.054
 ARG VERILATOR_IMAGE=verilator/verilator:v5.054@sha256:da7845c38c2ab84133661a1b1e2d717d028fe0bc629cc06c77bb80571e610448
@@ -90,7 +90,7 @@ RUN Y=$(yosys -V | sed -n 's/^Yosys \([0-9.]*\).*/\1/p') \
 
 # Python utilities (pinned)
 RUN python3 -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir cocotb==2.1.0 cocotb-bus==0.3.0 cocotb-coverage==1.1.0 pyuvm==5.0.0 pytest==9.2.0 pyyaml==6.0.4 \
+ && /opt/venv/bin/pip install --no-cache-dir cocotb==2.1.0 cocotb-bus==0.3.0 pyuvm==5.0.0 cocotb-coverage==2.0 pytest==9.2.0 pyyaml==6.0.4 \
  && /opt/venv/bin/cocotb-config --libpython >/dev/null   # cocotb embeds Python in the simulator: needs libpython (python3-dev)
 
 ENV PATH=/opt/venv/bin:${PATH} \

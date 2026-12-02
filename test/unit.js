@@ -494,7 +494,10 @@ t('pyuvmgen writes a UVM-shaped environment with @pyuvm.test() classes', () => {
   assert.ok(/raise err/.test(g.files['pyuvm/tests/adder_tests.py']));
   const parsed = R('src/dv/runner.js').parseSimLog('DVFLOW_FUNCCOV n/a (pip install cocotb-coverage)\nDVFLOW_FUNCCOV 75.50\n');
   assert.strictEqual(parsed.funcov, 75.5);
-  assert.ok(/CoverPoint/.test(g.files['pyuvm/components/adder_model.py']));
+  const model = g.files['pyuvm/components/adder_model.py'];
+  assert.ok(/from cocotb_coverage.coverage import CoverPoint, CoverCross, coverage_db/.test(model));
+  assert.ok(!/_HAVE_COV/.test(model));
+  assert.ok(model.indexOf('@CoverCross') > model.lastIndexOf('@CoverPoint'));
 });
 
 const E = R('src/dv/expr.js');
@@ -546,6 +549,49 @@ t('signed multiply sign-extends only when both operands are signed', () => {
   const sc = { inputs: { a: 8, b: 8 } };
   assert.strictEqual(E.evaluate(E.parse('$signed(a) * $signed(b)'), sc, { a: 0xff, b: 0xff }, 16), 1n);       // -1 * -1
   assert.strictEqual(E.evaluate(E.parse('$signed(a) * b'), sc, { a: 0xff, b: 0xff }, 16), 0xFE01n);            // unsigned: 255 * 255
+});
+
+console.log('Verilator UVM coverage');
+const SIM = R('src/dv/sim.js');
+const UR = R('src/dv/uvmrun.js');
+const VC = R('src/dv/vcov.js');
+const UG = R('src/uvmgen.js');
+t('Verilator UVM does not claim SV covergroups', () => {
+  assert.strictEqual(SIM.ADAPTERS.verilator.caps('Verilator 5.054 2026-11-01 rev v5.054').simulator_covergroups, 'unsupported');
+  assert.strictEqual(SIM.ADAPTERS.verilator.caps('Verilator 5.054 2026-11-01 rev v5.054').code_coverage, 'yes');
+});
+t('UVM Verilator coverage is code only', () => {
+  const both = UR.verilatorCoverage('Verilator 5.054', { code: true, functional: true });
+  assert.deepStrictEqual(both.args, ['--coverage']);
+  const fun = UR.verilatorCoverage('Verilator 5.054', { code: false, functional: true });
+  assert.deepStrictEqual(fun.args, []);
+});
+t('generated UVM covergroup is compiled out on Verilator', () => {
+  const g = UG.generate({ name: 'adder', features: { coverage: true } });
+  const sv = g.files['components/adder_coverage.sv'] || g.files['adder_coverage.sv'];
+  assert.ok(sv.includes('ifndef VERILATOR'));
+  assert.ok(sv.includes('covergroup adder_cg'));
+});
+t('engine copy list includes the expression modules', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'dv', 'runner.js'), 'utf8');
+  for (const f of ['dv/exprtemplates.js', 'dv/expr.js', 'dv/identify.js', 'dv/library.js', 'dv/bustemplate.js']) assert.ok(src.includes("'" + f + "'"), f);
+});
+t('coverage.dat covergroup bins are not counted as code coverage', () => {
+  const soh = '\x01', stx = '\x02';
+  const rec = (kv, n) => `C '${soh}${Object.entries(kv).map(([k, v]) => k + stx + v).join(soh)}' ${n}`;
+  const text = [
+    rec({ f: 'adder.sv', l: '10', page: 'v_line' }, 3),
+    rec({ f: 'adder.sv', l: '11', page: 'v_line' }, 0),
+    rec({ t: 'funccov', page: 'v_funccov/adder_cg', f: 'adder_coverage.sv', l: '12', bin: 'zero', h: 'adder_cg.cp_a' }, 4),
+    rec({ t: 'funccov', page: 'v_funccov/adder_cg', f: 'adder_coverage.sv', l: '14', bin: 'one', h: 'adder_cg.cp_a' }, 0)
+  ].join('\n');
+  const pts = VC.parseDat(text);
+  const cg = VC.covergroupsOf(pts);
+  assert.strictEqual(cg.pct, 50);
+  assert.deepStrictEqual(cg.bins, { hit: 1, total: 2 });
+  assert.strictEqual(cg.groups[0].name, 'adder_cg');
+  const code = pts.filter(p => p.page === 'v_line');
+  assert.strictEqual(code.length, 2);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

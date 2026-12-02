@@ -7,7 +7,7 @@ The image `ghcr.io/engineerwaseem121-dot/eda-tools` bundles the open-source prog
 - **The other components:** sources are at the repositories listed below.
 - **Written offer:** for the GPL components, the corresponding source for the exact versions in an image can also be requested from the publisher of that image.
 
-| Component | Version in image 1.0.0 | Licence | Source |
+| Component | Version in image 1.0.1 | Licence | Source |
 |---|---|---|---|
 | Ubuntu base | 24.04 (`ubuntu@sha256:562111b8…`) | Various (see `/usr/share/doc/*/copyright`) | https://ubuntu.com |
 | Icarus Verilog | 12.0 (Ubuntu `12.0-2build2`) | GPL-2.0-or-later | https://github.com/steveicarus/iverilog |
@@ -24,7 +24,7 @@ The image `ghcr.io/engineerwaseem121-dot/eda-tools` bundles the open-source prog
 | Python | 3.12.3 | PSF-2.0 | https://www.python.org |
 | cocotb | 2.1.0 | BSD-3-Clause | https://github.com/cocotb/cocotb |
 | cocotb-bus | 0.3.0 | BSD-3-Clause | https://github.com/cocotb/cocotb-bus |
-| cocotb-coverage | 1.1.0 | BSD-3-Clause | https://github.com/mciepluc/cocotb-coverage |
+| cocotb-coverage | 2.0 | BSD-3-Clause | https://github.com/mciepluc/cocotb-coverage |
 | pyuvm | 5.0.0 | Apache-2.0 | https://github.com/pyuvm/pyuvm |
 | pytest | 9.2.0 | MIT | https://github.com/pytest-dev/pytest |
 | PyYAML | 6.0.4 | MIT | https://github.com/yaml/pyyaml |

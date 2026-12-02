@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0
+- **Generated projects include the expression engine.** `.dvflow/engine` now copies `exprtemplates.js`, `expr.js`, `identify.js`, `library.js` and `bustemplate.js`, so `./dvflow.sh capabilities` loads.
+- **cocotb-coverage is required.** Generated cocotb and pyuvm testbenches import it directly. `CoverPoint` decorators sit above `CoverCross`, so the cross can resolve the point names. A missing library fails at import instead of printing `DVFLOW_FUNCCOV n/a`.
+- **Toolchain image 1.0.1.** The image installs `cocotb==2.1.0`, `pyuvm==5.0.0` and `cocotb-coverage==2.0` together. `cocotb-coverage` 1.2.0 is not used; it downgrades cocotb to 1.9.2 and breaks the cocotb 2 Makefiles.
+- **UVM on Verilator collects code coverage.** `--coverage` and a per-run `coverage.dat` are merged into line, branch and toggle coverage. SV covergroups stay compiled out on Verilator. Questa still reports code coverage and covergroups.
+
 ## 0.28.0
 - **Marketplace screenshots load.** README images now use their GitHub URLs, so the flow diagram, walkthrough and demo pictures render on the Marketplace page after a manual `.vsix` upload.
 

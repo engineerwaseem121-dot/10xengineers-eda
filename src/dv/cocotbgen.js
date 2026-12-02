@@ -17,7 +17,11 @@ const COCOTB = () => L.DIRS.cocotb;
 const py = v => (v == null || v === '' ? 'None' : JSON.stringify(String(v)));
 const hex = n => '0x' + BigInt(n).toString(16);
 
-/** functional coverage with the cocotb-coverage library (CoverPoint per input + a cross), with a no-op fallback */
+/**
+ * Functional coverage with cocotb-coverage. CoverPoint decorators are above CoverCross:
+ * Python evaluates decorator expressions top-down, and CoverCross resolves those names
+ * when it is constructed. A missing library fails at import (ModuleNotFoundError).
+ */
 function covPy(model) {
   const sigs = (model.inputs || []).slice(0, 6);
   const binExpr = w => {
@@ -26,22 +30,17 @@ function covPy(model) {
     const max = (1n << W) - 1n;
     return `[0, ${max >> 2n}, ${max >> 1n}, ${max - (max >> 2n)}, ${max}]`;
   };
-  const cps = sigs.map(s => `    @CoverPoint("top.${s.name}", xf=lambda vals: int(vals.get(${py(s.name)}, 0)), bins=${binExpr(s.width || 1)})`);
-  const cross = sigs.length >= 2 ? `    @CoverCross("top.${sigs[0].name}_x_${sigs[1].name}", items=["top.${sigs[0].name}", "top.${sigs[1].name}"])\n` : '';
+  const cps = sigs.length
+    ? sigs.map(s => `@CoverPoint("top.${s.name}", xf=lambda vals: int(vals.get(${py(s.name)}, 0)), bins=${binExpr(s.width || 1)})`)
+    : ['@CoverPoint("top.samples", xf=lambda vals: 0, bins=[0])'];
+  const cross = sigs.length >= 2 ? [`@CoverCross("top.${sigs[0].name}_x_${sigs[1].name}", items=["top.${sigs[0].name}", "top.${sigs[1].name}"])`] : [];
+  const decos = cps.concat(cross).join('\n');
   return `# ---------------------------------------------------------------- functional coverage (cocotb-coverage)
-try:
-    from cocotb_coverage.coverage import CoverPoint, CoverCross, coverage_db
-    _HAVE_COV = True
-except Exception:   # library not installed: coverage is a no-op, the scenario/bin coverage still works
-    _HAVE_COV = False
+from cocotb_coverage.coverage import CoverPoint, CoverCross, coverage_db
 
-if _HAVE_COV:
-${cross}${cps.join('\n') || '    @CoverPoint("top.samples", xf=lambda vals: 0, bins=[0])'}
-    def cov_sample(vals):
-        pass
-else:
-    def cov_sample(vals):
-        pass
+${decos}
+def cov_sample(vals):
+    pass
 
 
 _COV_REPORTED = False
@@ -53,9 +52,6 @@ def cov_report():
     if _COV_REPORTED:
         return
     _COV_REPORTED = True
-    if not _HAVE_COV:
-        print("DVFLOW_FUNCCOV n/a (pip install cocotb-coverage for library functional coverage)", flush=True)
-        return
     pct = 0.0
     try:
         pct = coverage_db["top"].cover_percentage
