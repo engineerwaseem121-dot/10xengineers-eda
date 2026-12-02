@@ -43,6 +43,15 @@ function findUvmHome() {
   return '';
 }
 
+/**
+ * Verilator UVM collects code coverage only (--coverage). SV covergroups stay behind `ifndef VERILATOR`.
+ * returns { args, note }
+ */
+function verilatorCoverage(version, cov) {
+  if (!cov || !cov.code) return { args: [], note: '' };
+  return { args: ['--coverage'], note: `Verilator ${version || ''} UVM code coverage (line/branch/toggle). SV covergroups are not sampled on Verilator.` };
+}
+
 function steps(simId, t, ctx) {
   const { uvmDir, runDir, test, seed, cov } = ctx;
   const compileCwd = ctx.compileCwd || uvmDir;
@@ -76,9 +85,11 @@ function steps(simId, t, ctx) {
     // in the container, compile on its own filesystem: UVM expands to thousands of C++ files, far too slow on a
     // Windows-mounted folder; the executable stays in the container and runs there
     const obj = ctx.container ? '/tmp/tenx-obj/' + path.basename(path.dirname(runDir)) : path.join(runDir, 'obj_dir');
+    const covArgs = (ctx.vplan && ctx.vplan.args) || [];
+    const covPlus = ctx.covFile && covArgs.length ? [`+verilator+coverage+file+${String(ctx.covFile).replace(/\\/g, '/')}`] : [];
     return {
-      build: [...(ctx.container ? [{ stage: 'compile', cmd: 'ctr:mkdir', args: ['-p', obj], cwd: compileCwd }] : []), { stage: 'compile', cmd: v, args: ['--binary', '--timing', '-j', sim.vjobs(true), '-Wno-fatal', '-Wno-lint', '-Wno-style', '--trace', '+define+UVM_NO_DPI', '+incdir+' + (ctx.container ? home + '/src' : path.join(home, 'src')), ctx.container ? home + '/src/uvm_pkg.sv' : path.join(home, 'src', 'uvm_pkg.sv'), '-f', list, '--top-module', 'tb_top', '-Mdir', obj, '-o', 'sim'], cwd: compileCwd }],
-      run: { stage: 'simulate', cmd: ctx.container ? obj + '/sim' : path.join(obj, sim.IS_WIN ? 'sim.exe' : 'sim'), args: [`+UVM_TESTNAME=${test}`, `+verilator+seed+${seed}`, '+UVM_VERBOSITY=UVM_MEDIUM'], cwd: runDir }
+      build: [...(ctx.container ? [{ stage: 'compile', cmd: 'ctr:mkdir', args: ['-p', obj], cwd: compileCwd }] : []), { stage: 'compile', cmd: v, args: ['--binary', '--timing', '-j', sim.vjobs(true), '-Wno-fatal', '-Wno-lint', '-Wno-style', '--trace', ...covArgs, '+define+UVM_NO_DPI', '+incdir+' + (ctx.container ? home + '/src' : path.join(home, 'src')), ctx.container ? home + '/src/uvm_pkg.sv' : path.join(home, 'src', 'uvm_pkg.sv'), '-f', list, '--top-module', 'tb_top', '-Mdir', obj, '-o', 'sim'], cwd: compileCwd }],
+      run: { stage: 'simulate', cmd: ctx.container ? obj + '/sim' : path.join(obj, sim.IS_WIN ? 'sim.exe' : 'sim'), args: [`+UVM_TESTNAME=${test}`, `+verilator+seed+${seed}`, '+UVM_VERBOSITY=UVM_MEDIUM', ...covPlus], cwd: runDir }
     };
   }
   throw Object.assign(new Error(`'${simId}' cannot run UVM. Use one of: ${UVM_SIMS.join(', ')}`), { exitCode: 3 });
@@ -159,13 +170,15 @@ async function run(root, cfg, o) {
   const timeoutMs = (o.timeoutS || 300) * 1000;
   const mode = require('./runner').covMode(o.cov, 'both');
   const covModes = { code: mode === 'both' || mode === 'code', functional: mode === 'both' || mode === 'functional' };
-  const cov = simId === 'questa' && mode !== 'none' ? covModes : null;   // Questa: UCDB with code and/or covergroup coverage
+  const cov = (simId === 'questa' || simId === 'verilator') && mode !== 'none' ? covModes : null;
+  const vplan = simId === 'verilator' && cov ? verilatorCoverage(det.version, cov) : null;
   log(`== UVM run ${runId}: ${cfg.dut.top} on ${det.adapter.label} ${det.version} — tests [${tests.join(', ')}] x seeds [${seeds.join(', ')}]${cov ? ` · coverage: ${mode}` : ''}`);
+  if (vplan && vplan.note) log('# ' + vplan.note);
 
   // one build per run (the library / executable is test-independent)
   const buildDir = path.join(runBase, 'build');
   fs.mkdirSync(buildDir, { recursive: true });
-  const plan = steps(simId, det.tools, { uvmDir, compileCwd, list, runDir: buildDir, test: tests[0], seed: seeds[0], cov, container: det.container });
+  const plan = steps(simId, det.tools, { uvmDir, compileCwd, list, runDir: buildDir, test: tests[0], seed: seeds[0], cov, vplan, container: det.container });
   if (det.container) { plan.build.forEach(s => { s.container = true; }); log(`[toolchain] ${det.source}`); }
   const buildLog = path.join(buildDir, 'compile.log');
   const results = [];
@@ -189,7 +202,8 @@ async function run(root, cfg, o) {
     if (o.token && o.token.isCancellationRequested) { results.push({ test: t, seed, status: 'INCOMPLETE', why: 'cancelled' }); continue; }
     const rd = path.join(runBase, t, String(seed));
     fs.mkdirSync(rd, { recursive: true });
-    const st = steps(simId, det.tools, { uvmDir, compileCwd, list, runDir: buildDir, test: t, seed, cov, container: det.container }).run;
+    const covFile = vplan && vplan.args.includes('--coverage') ? path.join(rd, 'coverage.dat') : '';
+    const st = steps(simId, det.tools, { uvmDir, compileCwd, list, runDir: buildDir, test: t, seed, cov, vplan, covFile, container: det.container }).run;
     if (det.container) st.container = true;
     st.cwd = rd;                                   // waves.vcd, transcript and cov.ucdb land in the test folder
     if (wavesMode === 'all') st.args.push('+WAVES');
@@ -208,11 +222,18 @@ async function run(root, cfg, o) {
     log(`[${v.status.padEnd(10)}] ${t} seed=${seed} (${((r.ms || 0) / 1000).toFixed(2)}s) ${v.status === 'PASS' ? '' : '— ' + v.why}${wavesOnFailure ? '  [waves.vcd written for this failure]' : ''}`);
   }
   let coverage = null;
-  if (cov) {
+  if (cov && simId === 'questa') {
     let dutModules = [];
     try { const hp = require('../hdlparse'); dutModules = cfg.dut.files.flatMap(f => hp.parseModules(fs.readFileSync(path.join(root, f), 'utf8')).map(m => m.name)); } catch (e) { /* fall back to totals */ }
     coverage = require('./qcov').collect({ tools: det.tools, ucdbs: results.map(r => r.ucdb).filter(Boolean), outDir: path.join(runBase, 'coverage'), env, dutModules, dutFiles: cfg.dut.files, log, code: cov.code, functional: cov.functional });
     if (coverage.state !== 'reported') log(`[coverage] ${coverage.state}: ${coverage.message}`);
+  }
+  if (vplan && vplan.args.length) {
+    const dats = results.map(r => path.join(runBase, r.test, String(r.seed), 'coverage.dat')).filter(f => fs.existsSync(f));
+    try {
+      coverage = require('./vcov').collect({ tool: det.tools.verilator_coverage, container: det.container, dats, outDir: path.join(runBase, 'coverage'), dutFiles: cfg.dut.files, root, log });
+      if (coverage.state !== 'reported') log(`[coverage] ${coverage.state}: ${coverage.message}`);
+    } catch (e) { coverage = { state: 'error', message: e.message }; log('[coverage] ' + e.message); }
   }
   return finish(root, runBase, runId, simId, det, results, log, coverage, { cfg, buildLog, commands: plan.build.map(x => [x.cmd, ...x.args].join(' ')), failed: false, started: t0, cov });
 }
@@ -249,4 +270,4 @@ function finish(root, runBase, runId, simId, det, results, log, coverage, ctx) {
   return Object.assign(res, { exitCode });
 }
 
-module.exports = { run, listTests, testName, verdict, UVM_SIMS };
+module.exports = { run, listTests, testName, verdict, UVM_SIMS, verilatorCoverage };

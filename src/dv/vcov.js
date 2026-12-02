@@ -28,12 +28,38 @@ function parseDat(text) {
     if (!m) continue;
     const kv = {};
     for (const part of m[1].split('\x01')) { const i = part.indexOf('\x02'); if (i > 0) kv[part.slice(0, i)] = part.slice(i + 1); }
-    pts.push({ file: kv.f || '', line: +(kv.l || 0), page: (kv.page || '').split('/')[0], comment: kv.o || '', hier: kv.h || '', count: +m[2] });
+    const page = kv.page || '';
+    pts.push({ file: kv.f || '', line: +(kv.l || 0), page: page.split('/')[0], group: page.includes('/') ? page.split('/').slice(1).join('/') : '', comment: kv.o || '', hier: kv.h || '', bin: kv.bin || '', type: kv.t || kv.type || '', count: +m[2] });
   }
   return pts;
 }
 
 const isDutFile = (f, dutFiles) => { const b = path.basename(String(f).replace(/\\/g, '/')).toLowerCase(); return dutFiles.some(d => path.basename(String(d).replace(/\\/g, '/')).toLowerCase() === b); };
+
+/** A covergroup / coverpoint / cross bin written by Verilator >= 5.050 (page v_funccov, or t=funccov). */
+function isCovergroup(p) { return p.page === 'v_funccov' || p.type === 'funccov' || p.type === 'covergroup'; }
+
+/**
+ * Covergroup bins from a parsed coverage.dat. One record is one bin; a bin is hit when its count is > 0.
+ * returns the qcov covergroups shape: { pct, metrics, groups, bins }
+ */
+function covergroupsOf(pts) {
+  const raw = (pts || []).filter(isCovergroup);
+  if (!raw.length) return { pct: null, metrics: [], groups: [], bins: null };
+  const withBin = raw.filter(p => p.bin);
+  const use = withBin.length ? withBin : raw;
+  const groups = new Map();
+  for (const p of use) {
+    const name = p.group || String(p.hier || '').split('.')[0] || 'covergroup';
+    const g = groups.get(name) || { name, bins: 0, hits: 0 };
+    g.bins++;
+    if (p.count > 0) g.hits++;
+    groups.set(name, g);
+  }
+  const list = [...groups.values()].map(g => ({ name: g.name, pct: g.bins ? Math.round(g.hits * 10000 / g.bins) / 100 : null }));
+  const total = use.length, hit = use.filter(p => p.count > 0).length;
+  return { pct: Math.round(hit * 10000 / total) / 100, metrics: [{ metric: 'Covergroup bins', bins: total, hits: hit, pct: Math.round(hit * 10000 / total) / 100 }], groups: list, bins: { hit, total } };
+}
 
 /**
  * o: { tool: path or 'ctr:verilator_coverage', container, dats: [abs], outDir, dutFiles: [paths], root, log }
@@ -51,8 +77,10 @@ function collect(o) {
   if (m.code !== 0 || !fs.existsSync(merged)) return { state: 'error', message: 'verilator_coverage failed: ' + ((m.out || m.error || '').split('\n').find(Boolean) || 'exit ' + m.code) };
   const annotate = path.join(o.outDir, 'annotated');
   runTool(o.tool, ['--annotate', annotate, '--annotate-min', '1', merged], o.outDir, o.container);
-  const pts = parseDat(fs.readFileSync(merged, 'utf8')).filter(p => isDutFile(p.file, o.dutFiles || []));
-  if (!pts.length) return { state: 'error', message: 'the merged coverage has no points in the DUT files' };
+  const all = parseDat(fs.readFileSync(merged, 'utf8'));
+  const covergroups = covergroupsOf(all);
+  const pts = all.filter(p => isDutFile(p.file, o.dutFiles || []) && !isCovergroup(p));
+  if (!pts.length && covergroups.pct == null) return { state: 'error', message: 'the merged coverage has no points in the DUT files and no covergroup bins' };
   const metrics = TYPES.map(([page, label]) => {
     const ps = pts.filter(p => p.page === page);
     const hits = ps.filter(p => p.count > 0).length;
@@ -73,20 +101,24 @@ function collect(o) {
   // the DUT file path relative to the project, so the dashboard can link straight to the line
   const rels = (o.dutFiles || []).map(f => String(f).replace(/\\/g, '/'));
   uncovered.forEach(u => { u.src = rels.find(r => path.basename(r).toLowerCase() === u.file.toLowerCase()) || u.file; });
-  const summary = [`Verilator code coverage — DUT files: ${[...new Set(pts.map(p => path.basename(p.file)))].join(', ')}`, `merged ${dats.length} run(s)`, '']
+  const codePct = bins ? Math.round(hits * 10000 / bins) / 100 : null;
+  const summary = [`Verilator coverage — DUT files: ${pts.length ? [...new Set(pts.map(p => path.basename(p.file)))].join(', ') : '(none)'}`, `merged ${dats.length} run(s)`, '']
     .concat(metrics.map(x => `${x.metric.padEnd(18)} ${String(x.hits).padStart(6)} / ${String(x.bins).padEnd(6)} ${x.pct}%`))
-    .concat(['', `Total              ${hits} / ${bins}  ${Math.round(hits * 10000 / bins) / 100}%`, '', 'Uncovered DUT lines:'])
+    .concat(bins ? ['', `Code total         ${hits} / ${bins}  ${codePct}%`] : ['', 'Code total         no DUT points'])
+    .concat(covergroups.pct == null ? [] : ['', `Covergroup bins    ${covergroups.bins.hit} / ${covergroups.bins.total}  ${covergroups.pct}%`])
+    .concat(['', 'Uncovered DUT lines:'])
     .concat(uncovered.map(u => `  ${u.file}:${u.line}  ${u.what.join('; ')}`));
   fs.writeFileSync(path.join(o.outDir, 'summary.txt'), summary.join('\n') + '\n');
   const res = {
-    state: 'reported', scope: 'DUT files: ' + [...new Set(pts.map(p => path.basename(p.file)))].join(', '),
-    code: { pct: Math.round(hits * 10000 / bins) / 100, metrics }, covergroups: { pct: null, metrics: [], groups: [] }, uncovered,
+    state: 'reported', scope: pts.length ? 'DUT files: ' + [...new Set(pts.map(p => path.basename(p.file)))].join(', ') : 'no DUT code points',
+    message: pts.length ? '' : 'no code-coverage points in the DUT files',
+    code: { pct: codePct, metrics }, covergroups, uncovered,
     files: { summary: path.join(o.outDir, 'summary.txt'), details: fs.existsSync(annotate) ? annotate : null, lcov: fs.existsSync(info) ? info : null, merged, html: null },
     runs: dats.length
   };
-  log(`[coverage] Verilator: merged ${dats.length} run(s) · code ${res.code.pct}% (${res.scope}) · ${uncovered.length} uncovered DUT line(s)`);
+  log(`[coverage] Verilator: merged ${dats.length} run(s) · code ${res.code.pct == null ? 'n/a' : res.code.pct + '%'} (${res.scope}) · covergroups ${covergroups.pct == null ? 'n/a' : covergroups.pct + '%'} · ${uncovered.length} uncovered DUT line(s)`);
   metrics.forEach(x => log(`           ${x.metric.padEnd(18)} ${String(x.hits).padStart(5)}/${String(x.bins).padEnd(5)} ${x.pct}%`));
   return res;
 }
 
-module.exports = { collect, parseDat };
+module.exports = { collect, parseDat, covergroupsOf, isCovergroup };

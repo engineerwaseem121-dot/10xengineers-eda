@@ -355,4 +355,12 @@ function doctor(simId, opts) {
   return { simId, label: a.label, version, stages, ok: stages.every(s => s.ok), source: r.source, licenseVars: lic, caps };
 }
 
-module.exports = { vjobs, ADAPTERS, detect, capabilities, alternatives, doctor, resolveTools, resolveLocal, licenseEnv, redact, diagnose, compileErrors, fixHint, loadUser, saveUser, USER_FILE, IS_WIN, LICENSE_VARS };
+/** True when a `verilator --version` string is at least major.minor. Unparsed versions are not. */
+function verilatorAtLeast(version, major, minor) {
+  const m = /Verilator\s+(\d+)\.(\d+)/.exec(version || '') || /^(\d+)\.(\d+)/.exec(String(version || '').trim());
+  if (!m) return false;
+  const M = +m[1], n = +m[2];
+  return M > major || (M === major && n >= minor);
+}
+
+module.exports = { vjobs, ADAPTERS, detect, capabilities, alternatives, doctor, resolveTools, resolveLocal, licenseEnv, redact, diagnose, compileErrors, fixHint, loadUser, saveUser, USER_FILE, IS_WIN, LICENSE_VARS, verilatorAtLeast };

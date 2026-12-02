@@ -1,6 +1,6 @@
 {
   "repository": "ghcr.io/engineerwaseem121-dot/eda-tools",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "compat": "1",
   "note": "The extension uses <repository>:<version> by default and only switches to newer tags with the same major version (compat) after they pass the image's smoke test. Bump 'version' (and the Dockerfile ARG IMAGE_VERSION) for every published image; bump the major version when the image layout changes incompatibly.",
   "tools": {
@@ -19,7 +19,7 @@
     "python3": "3.12.3-0ubuntu2.1",
     "cocotb": "2.1.0",
     "cocotb-bus": "0.3.0",
-    "cocotb-coverage": "1.1.0",
+    "cocotb-coverage": "2.0",
     "pyuvm": "5.0.0",
     "pytest": "9.2.0",
     "pyyaml": "6.0.4"

@@ -200,7 +200,7 @@ From a terminal or CI, every step has a command; see [dvflow command line](#dvfl
 ## Feature guide (new in 0.7 – 0.10)
 
 ### Open-source toolchain in Docker
-One pinned image, `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0`: **Icarus 12, Verilator 5.054 with UVM, Yosys, SymbiYosys (Z3, Boolector), GHDL, Python with cocotb 2.1 and pyuvm, make**. Exact versions are in [container/image.json](../container/image.json); licences in [container/THIRD_PARTY_NOTICES.md](../container/THIRD_PARTY_NOTICES.md).
+One pinned image, `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1`: **Icarus 12, Verilator 5.054 with UVM, Yosys, SymbiYosys (Z3, Boolector), GHDL, Python with cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0, make**. Exact versions are in [container/image.json](../container/image.json); licences in [container/THIRD_PARTY_NOTICES.md](../container/THIRD_PARTY_NOTICES.md). A local venv uses the same three Python packages: `pip install -r container/local-requirements.txt`. Do not install cocotb-coverage 1.2.0; it downgrades cocotb to 1.9.2.
 
 - **Downloads by itself** on the first run that needs it, with progress in the Output panel. Two VS Code windows never download it twice, and **Cancel** stops the download.
 - **Checked before use:** every new image runs a smoke test (Icarus, Verilator, UVM, Yosys, SymbiYosys, GHDL, cocotb). If the test fails, the image is not used and the last working one is kept.

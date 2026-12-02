@@ -76,7 +76,7 @@ function publish(root, cfg, o) {
   // these testbenches have no per-bin sampling in the log: say why instead of reporting 0%
   if (!runs.some(r => r.parsed && Object.keys(r.parsed.bins || {}).length)) {
     const f = result.coverage.types.find(t => /^Functional/.test(t.type));
-    if (f && f.state !== 'reported' && f.state !== 'disabled') { f.state = 'unavailable'; f.note = o.kind === 'uvm' ? 'the UVM testbench samples covergroups (Questa / VCS); testbench bins come from the simple testbench' : o.kind === 'pyuvm' ? 'the pyuvm testbench checks behaviour; bins come from the simple testbench' : 'the cocotb testbench checks behaviour; bins come from the simple testbench'; }
+    if (f && f.state !== 'reported' && f.state !== 'disabled') { f.state = 'unavailable'; f.note = o.kind === 'uvm' ? 'the UVM testbench samples covergroups on Questa / VCS; Verilator reports code coverage only' : o.kind === 'pyuvm' ? 'the pyuvm testbench checks behaviour; bins come from the simple testbench' : 'the cocotb testbench checks behaviour; bins come from the simple testbench'; }
   }
   const text = sim.redact(JSON.stringify(result, null, 2), meta.simulator);
   fs.mkdirSync(runDir, { recursive: true });

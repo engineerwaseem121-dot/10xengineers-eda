@@ -84,7 +84,7 @@ function plannedFiles(root, cfg, opts) {
   if (model) add('testplan/testplan.yaml', plan.mergePlan(fs.existsSync(tpPath) ? read(tpPath) : null, cfg, model));
   // vendored engine so make / CI work without the extension
   if (opts.engineSrc) {
-    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'dv/flist.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
+    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'dv/flist.js', 'dv/exprtemplates.js', 'dv/expr.js', 'dv/identify.js', 'dv/library.js', 'dv/bustemplate.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
     for (const f of list) {
       const src = path.join(opts.engineSrc, f);
       if (fs.existsSync(src)) add('.dvflow/' + (f.startsWith('dv/') ? 'engine/' + f.slice(3) : f), read(src), { engine: true });
@@ -615,6 +615,7 @@ function codeRow(meta, caps) {
   const c = meta.codeCov;
   if (!c) return Object.assign(base, { state: 'unavailable', note: 'coverage was enabled but not post-processed for this simulator; see the UCDB of each run' });
   if (c.state !== 'reported') return Object.assign(base, { state: c.state === 'license' ? 'blocked' : 'unavailable', note: c.message });
+  if (c.code.pct == null) return Object.assign(base, { state: 'unavailable', note: c.message || 'no code-coverage points in the DUT files' });
   return Object.assign(base, { state: 'reported', pct: c.code.pct, hit: c.code.metrics.reduce((s, x) => s + x.hits, 0), total: c.code.metrics.reduce((s, x) => s + x.bins, 0), metrics: c.code.metrics, note: `merged over ${c.runs} run(s) · ${c.scope}`, files: c.files, uncovered: c.uncovered || null });
 }
 function functionalRow(meta, exec, countable, bins, fpct) {
@@ -624,7 +625,7 @@ function functionalRow(meta, exec, countable, bins, fpct) {
   const c = meta.codeCov;
   if (!exec.length && c && c.state === 'reported' && c.covergroups && c.covergroups.pct != null) {
     const b = c.covergroups.bins;
-    return Object.assign(base, { type: 'Functional (covergroup bins)', state: 'reported', pct: b && b.total ? Math.round(b.hit * 10000 / b.total) / 100 : c.covergroups.pct, hit: b ? b.hit : null, total: b ? b.total : null, note: `from the UCDB: ${c.covergroups.groups.length || 'all'} covergroup type(s), merged over ${c.runs} run(s)` });
+    return Object.assign(base, { type: 'Functional (covergroup bins)', state: 'reported', pct: b && b.total ? Math.round(b.hit * 10000 / b.total) / 100 : c.covergroups.pct, hit: b ? b.hit : null, total: b ? b.total : null, note: `sampled covergroup bins: ${c.covergroups.groups.length || 'all'} covergroup type(s), merged over ${c.runs} run(s)` });
   }
   const attributed = (meta.kind === 'cocotb' || meta.kind === 'pyuvm') && exec.length;
   const lib = meta.libCov == null ? '' : ` · cocotb-coverage ${meta.libCov}%`;

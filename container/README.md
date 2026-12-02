@@ -10,7 +10,9 @@ The extension can run the open-source tools from a container image, so you don't
 | GHDL | VHDL simulation |
 | Yosys + SymbiYosys (z3, boolector) | Schematics, formal verification |
 | gtkwave CLI tools | FST ↔ VCD conversion |
-| Python: cocotb, pyuvm, cocotb-coverage, pytest | Python testbenches |
+| Python: cocotb 2.1.0, pyuvm 5.0.0, cocotb-coverage 2.0, pytest | Python testbenches |
+
+A local virtualenv uses the same pins: `pip install -r container/local-requirements.txt`. Do not install cocotb-coverage 1.2.0; that release downgrades cocotb to 1.9.2.
 | make, g++, git | Makefile flows |
 
 Commercial simulators (Questa, VCS) always run from your own installation.

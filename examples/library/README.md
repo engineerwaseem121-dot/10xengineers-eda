@@ -103,7 +103,7 @@ A short table or sequence of inputs and the expected outputs.
 
 ```bash
 MSYS_NO_PATHCONV=1 wsl -- docker run --rm -v /mnt/c/Users/Waseem-10xE/10x-debug/examples/library:/w -w /w/<category>/<name> \
-  ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0 sh -c 'iverilog -g2012 -o /tmp/t.vvp <name>.sv <name>_check.sv && vvp -n /tmp/t.vvp'
+  ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1 sh -c 'iverilog -g2012 -o /tmp/t.vvp <name>.sv <name>_check.sv && vvp -n /tmp/t.vvp'
 ```
 
 The check testbench drives directed and random inputs, compares against an independent model written from SPEC.md, and ends with `CHECK PASS` or `CHECK FAIL`.
