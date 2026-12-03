@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.5
+- **Run Regression lists each SystemVerilog test with a checkbox.** smoke, boundary, reset, random and the other tests start checked. Clear a box to leave that test out. The old smoke/full suite list is no longer the picker.
+
 ## 0.29.4
 - **Simple SystemVerilog runs use the same test checkboxes.** Run Test and Run Regression → Choose tests list every test with a checkbox, so one test or several can be selected, the same way UVM, cocotb and pyuvm already work.
 - **pyuvm functional coverage is on the dashboard.** CoverPoint and CoverCross bins from cocotb-coverage are the functional-coverage row (percentage and each point), instead of only a note under the scenario bins. cocotb uses the same row.

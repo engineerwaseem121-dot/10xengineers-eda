@@ -496,10 +496,10 @@ function register(context) {
     if (kind.v === 'uvm') return runUvmTest(root, cfg);
     if (kind.v === 'cocotb') return runCocotbTest(root, cfg);
     if (kind.v === 'pyuvm') return runPyuvmTest(root, cfg);
-    const simId = await pickSimulator('lightweight', cfg.simulator); if (!simId) return;
-    const picked = await vscode.window.showQuickPick(cfg.tests.map(t => ({ label: t, picked: true })), { placeHolder: 'SystemVerilog tests to run — select one or more', canPickMany: true, ignoreFocusOut: true });
+    const picked = await vscode.window.showQuickPick(cfg.tests.map(t => ({ label: t, picked: true })), { placeHolder: 'SystemVerilog tests (smoke, reset, …) — check one or more', canPickMany: true, ignoreFocusOut: true });
     if (!picked || !picked.length) return;
     const tests = picked.map(p => p.label);
+    const simId = await pickSimulator('lightweight', cfg.simulator); if (!simId) return;
     const sd = await askSeeds(tests.length === 1 ? `'${tests[0]}'` : `${tests.length} tests`, cfg.seeds[0] || 1); if (!sd) return;
     const seeds = sd.seeds;
     const conf = cfg.configs.length > 1 ? await vscode.window.showQuickPick(cfg.configs.map(c => ({ label: c.name, description: JSON.stringify(c.params) })), { placeHolder: 'DUT configuration' }) : { label: cfg.configs[0].name };
@@ -515,16 +515,10 @@ function register(context) {
   async function runRegression() {
     const root = await pickProject(); if (!root) return;
     const cfg = runner.loadConfig(root);
-    // Full suite vs a single test first
-    const scope = await vscode.window.showQuickPick([
-      { label: '$(run-all) Full regression', description: 'a suite × seeds × configs', v: 'full' },
-      { label: '$(checklist) Choose tests', description: 'one or more, with checkboxes', v: 'single' }
-    ], { placeHolder: 'Run a full regression or a single test?', ignoreFocusOut: true });
-    if (!scope) return;
-    if (scope.v === 'single') return runTest();
-
-    const suite = await vscode.window.showQuickPick(Object.entries(cfg.suites).map(([k, v]) => ({ label: k, description: v.join(', ') })), { placeHolder: 'Suite' }); if (!suite) return;
-    const sdr = await askSeeds(`the '${suite.label}' regression`, cfg.seeds.join(',')); if (!sdr) return;
+    const picked = await vscode.window.showQuickPick(cfg.tests.map(t => ({ label: t, picked: true })), { placeHolder: 'SystemVerilog tests (smoke, reset, …) — check one or more. All are checked.', canPickMany: true, ignoreFocusOut: true });
+    if (!picked || !picked.length) return;
+    const tests = picked.map(p => p.label);
+    const sdr = await askSeeds(tests.length === 1 ? `'${tests[0]}'` : `${tests.length} tests`, cfg.seeds.join(',')); if (!sdr) return;
     const confs = cfg.configs.length > 1 ? await vscode.window.showQuickPick(cfg.configs.map(c => ({ label: c.name, description: JSON.stringify(c.params), picked: true })), { canPickMany: true, placeHolder: 'Parameter sweep: configurations to run' }) : [{ label: cfg.configs[0].name }];
     if (!confs || !confs.length) return;
     const caps = sim.capabilities(settings());
@@ -534,8 +528,8 @@ function register(context) {
     const w = await askWaves('Waveforms for this regression? (default: on failure)'); if (!w) return;
     const sd = sdr.seeds;
     const covOn = await pickCoverage(simPick.id, false); if (covOn == null) return;
-    out.appendLine(`> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} regress --sim ${simPick.id} --suite ${suite.label} ${seedArg(sdr).replace(/^--seed /, '--seeds ')} --configs ${confs.map(c => c.label).join(',')} --waves ${w.v} --cov ${covOn}`);
-    return execute(root, { sim: simPick.id, suite: suite.label, seeds: sd, configs: confs.map(c => c.label), waves: w.v, cov: covOn }, `DV regression: ${suite.label}`);
+    out.appendLine(`> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} regress --sim ${simPick.id} --tests ${tests.join(',')} ${seedArg(sdr).replace(/^--seed /, '--seeds ')} --configs ${confs.map(c => c.label).join(',')} --waves ${w.v} --cov ${covOn}`);
+    return execute(root, { sim: simPick.id, tests, seeds: sd, configs: confs.map(c => c.label), waves: w.v, cov: covOn, suite: 'custom' }, `DV regression: ${tests.join(', ')}`);
   }
 
   /* ---------------------------------------------------------------- dashboard */
