@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.3
+- **cocotb and pyuvm on Verilator show code coverage.** A Verilator run collects line, branch, expression and toggle coverage of the DUT and puts it on the dashboard next to the functional bins, the same row a SystemVerilog or UVM run already shows. `--cov functional` still skips it. Icarus stays functional only.
+
 ## 0.29.2
 - **Support tables show in the VS Code extension details.** Simulators, testbenches, the waveform viewer and the other features are HTML tables at the top of the README, so the Extensions details page draws them.
 

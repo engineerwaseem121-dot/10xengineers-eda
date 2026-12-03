@@ -607,6 +607,11 @@ function covMode(v, fallback) {
   return 'functional';   // '0', 'functional', 'fun', ...
 }
 
+/** cocotb and pyuvm on Verilator collect line/branch/toggle with the functional bins, the same default as a UVM run. */
+function pythonFlowCovDefault(simId) {
+  return simId === 'verilator' ? 'both' : 'functional';
+}
+
 /* ------------------------------------------------------------------ result assembly (coverage, plan, comparison) */
 function codeRow(meta, caps) {
   const base = { type: 'Code: line/branch/condition/toggle/FSM', pct: null };
@@ -778,4 +783,4 @@ function clean(root) {
   for (const d of ['runs']) { const p = path.join(root, d); if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true }); }
 }
 
-module.exports = { wavesModeOf, covMode, functionalRow, covergroupRow, codeRow, loadConfig, plannedFiles, writeFiles, regress, rerun, retry, clean, nextAction, scrubDir, parseSimLog, classify, statusOf, junit, nowId, runProc, assemble };
+module.exports = { wavesModeOf, covMode, pythonFlowCovDefault, functionalRow, covergroupRow, codeRow, loadConfig, plannedFiles, writeFiles, regress, rerun, retry, clean, nextAction, scrubDir, parseSimLog, classify, statusOf, junit, nowId, runProc, assemble };

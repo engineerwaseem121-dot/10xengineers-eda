@@ -310,6 +310,12 @@ Covergroup                                             Metric       Goal       B
 `;
 const qo = { dutModules: ['fifo_controller'], dutFiles: ['fifo_controller.sv'] };
 t('covMode: old numbers and new words', () => assert.deepStrictEqual(['1', '0', 'both', 'code', 'functional', 'none', null].map(v => RUN.covMode(v, 'both')), ['both', 'functional', 'both', 'code', 'functional', 'none', 'both']));
+t('cocotb and pyuvm on Verilator default to code + functional coverage', () => {
+  assert.strictEqual(RUN.pythonFlowCovDefault('verilator'), 'both');
+  assert.strictEqual(RUN.pythonFlowCovDefault('icarus'), 'functional');
+  assert.strictEqual(RUN.covMode(undefined, RUN.pythonFlowCovDefault('verilator')), 'both');
+  assert.strictEqual(RUN.covMode('functional', RUN.pythonFlowCovDefault('verilator')), 'functional');
+});
 t('newer Questa: covergroups found although the row says "na"', () => {
   const s = Q.summarize(QSUM, QDET, qo);
   assert.strictEqual(s.covergroups.pct, 96); assert.deepStrictEqual(s.covergroups.bins, { hit: 29, total: 31 });

@@ -11,7 +11,7 @@
  *   dvflow rerun    --run <id|latest> --test t --seed s [--config c] [--waves 1]
  *   dvflow report   [--run <id|latest>]       dvflow capabilities       dvflow clean
  *   dvflow uvm      --sim questa|vcs|verilator [--test smoke] [--seed 1] [--count n]   run the generated UVM testbench
- *   dvflow generate --mode cocotb|pyuvm|all   ·   dvflow cocotb|pyuvm [--sim icarus|verilator] [--tests a,b] [--seed 1] [--cov both|code|functional] (code coverage needs Verilator)
+ *   dvflow generate --mode cocotb|pyuvm|all   ·   dvflow cocotb|pyuvm [--sim icarus|verilator] [--tests a,b] [--seed 1] [--cov both|code|functional] (Verilator collects code coverage by default)
  *   seeds (run / regress / uvm / cocotb / pyuvm): --seeds 7 | 1,5,9 | 0:100 | 0:100:10 | "random 50" | "1,2,10:20,random 5"
  *   dvflow init     --file <rtl.sv> [--top m] [--mode all]   one step from an RTL file to dvflow.json + every testbench
  *   Folders: tb_sv/ · uvm/ · tb_cocotb/ · pyuvm/  (legacy simple_sv_tb/, uvm_tb/, cocotb_simple_tb/, pyuvm_tb/, tb/, cocotb/ still run)

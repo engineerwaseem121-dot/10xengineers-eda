@@ -60,8 +60,8 @@ async function run(root, cfg, o) {
   if (!w.mode) throw Object.assign(new Error(w.reason), { exitCode: 2 });
   if (w.mode === 'container') require('./container').requirePythonCoverage();
   const det = w.mode === 'container' ? Object.assign(sim.detect(simId, {}), { source: 'container' }) : sim.detect(simId, {});
-  // coverage: functional bins are always attributed (in external.publish); code coverage needs Verilator's --coverage
-  const covWant = runner.covMode(o.cov, 'functional');
+  // functional bins are always attributed (in external.publish). Verilator also collects code coverage unless --cov says otherwise.
+  const covWant = runner.covMode(o.cov, runner.pythonFlowCovDefault(simId));
   const covModes = { code: covWant === 'code' || covWant === 'both', functional: covWant !== 'none' };
   let codeCov = null;
   const doCode = covModes.code && simId === 'verilator';
@@ -127,7 +127,7 @@ async function run(root, cfg, o) {
     if (pub.result.testplanXlsx) log(`   test plan Excel: ${pub.result.testplanXlsx}`);
   } catch (e) { log('# dashboard not written: ' + e.message); }
   log(`== pyuvm: ${pass}/${runs.length} passed · ${runBase}`);
-  return { runId, runDir: runBase, sim: simId, runs, totals: { runs: runs.length, pass }, report, exitCode: pass === runs.length && runs.length ? 0 : runs.some(r => r.status === 'FAIL' || r.status === 'TIMEOUT') ? 1 : 2 };
+  return { runId, runDir: runBase, sim: simId, runs, totals: { runs: runs.length, pass }, report, codeCov, exitCode: pass === runs.length && runs.length ? 0 : runs.some(r => r.status === 'FAIL' || r.status === 'TIMEOUT') ? 1 : 2 };
 }
 
 module.exports = { run, listTests, where, SIMS };

@@ -376,17 +376,20 @@ function register(context) {
     if (!picked || !picked.length) return;
     const sd = await askSeeds('cocotb (COCOTB_RANDOM_SEED)', cfg.seeds[0] || 1); if (!sd) return;
     const seeds = sd.seeds;
+    const covOn = s.v === 'verilator' ? await pickCoverage(s.v, false) : 'functional'; if (covOn == null) return;
     if (!trusted()) return;
     out.show(true);
-    out.appendLine(`\n> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} cocotb --sim ${s.v} --tests ${picked.map(p => p.label).join(',')} ${seedArg(sd)}`);
+    out.appendLine(`\n> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} cocotb --sim ${s.v} --tests ${picked.map(p => p.label).join(',')} ${seedArg(sd)} --cov ${covOn}`);
     let res;
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `cocotb on ${s.v}`, cancellable: true }, async (prog, token) => {
-      try { res = await cr.run(root, cfg, { sim: s.v, tests: picked.map(p => p.label), seeds, token, log: l => { out.appendLine(l); if (/^\[(PASS|FAIL|ERROR|TIMEOUT)/.test(l)) prog.report({ message: l.replace(/\s+\(.*$/, '') }); } }); }
+      try { res = await cr.run(root, cfg, { sim: s.v, tests: picked.map(p => p.label), seeds, cov: covOn, token, log: l => { out.appendLine(l); if (/^\[(PASS|FAIL|ERROR|TIMEOUT)/.test(l)) prog.report({ message: l.replace(/\s+\(.*$/, '') }); } }); }
       catch (e) { out.appendLine('cocotb: ' + e.message); fail('cocotb run failed', e); }
     });
     if (!res) return;
     const bad = res.runs.find(r => r.status !== 'PASS');
-    (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`cocotb ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
+    const cv = res.codeCov;
+    const covTxt = cv && cv.state === 'reported' && cv.code && cv.code.pct != null ? ` · code coverage ${cv.code.pct}%` : '';
+    (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`cocotb ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${covTxt}${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
       if (a === 'Open Dashboard') openDashboard(root, res.runId);
       if (a === 'Open Test File') {
         const base = path.join(root, require('./layout').cocotbDir(root));
@@ -411,17 +414,20 @@ function register(context) {
     const picked = await vscode.window.showQuickPick(all.map(t => ({ label: t, picked: true })), { placeHolder: 'pyuvm tests to run', canPickMany: true, ignoreFocusOut: true });
     if (!picked || !picked.length) return;
     const sd = await askSeeds('pyuvm (COCOTB_RANDOM_SEED)', cfg.seeds[0] || 1); if (!sd) return;
+    const covOn = s.v === 'verilator' ? await pickCoverage(s.v, false) : 'functional'; if (covOn == null) return;
     if (!trusted()) return;
     out.show(true);
-    out.appendLine(`\n> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} pyuvm --sim ${s.v} --tests ${picked.map(p => p.label).join(',')} ${seedArg(sd)}`);
+    out.appendLine(`\n> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} pyuvm --sim ${s.v} --tests ${picked.map(p => p.label).join(',')} ${seedArg(sd)} --cov ${covOn}`);
     let res;
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `pyuvm on ${s.v}`, cancellable: true }, async (prog, token) => {
-      try { res = await pr.run(root, cfg, { sim: s.v, tests: picked.map(p => p.label), seeds: sd.seeds, token, log: l => { out.appendLine(l); if (/^\[(PASS|FAIL|ERROR|TIMEOUT)/.test(l)) prog.report({ message: l.replace(/\s+\(.*$/, '') }); } }); }
+      try { res = await pr.run(root, cfg, { sim: s.v, tests: picked.map(p => p.label), seeds: sd.seeds, cov: covOn, token, log: l => { out.appendLine(l); if (/^\[(PASS|FAIL|ERROR|TIMEOUT)/.test(l)) prog.report({ message: l.replace(/\s+\(.*$/, '') }); } }); }
       catch (e) { out.appendLine('pyuvm: ' + e.message); fail('pyuvm run failed', e); }
     });
     if (!res) return;
     const bad = res.runs.find(r => r.status !== 'PASS');
-    (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`pyuvm ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
+    const cv = res.codeCov;
+    const covTxt = cv && cv.state === 'reported' && cv.code && cv.code.pct != null ? ` · code coverage ${cv.code.pct}%` : '';
+    (bad ? vscode.window.showWarningMessage : vscode.window.showInformationMessage)(`pyuvm ${cfg.dut.top} on ${s.v}: ${res.totals.pass}/${res.totals.runs} passed${covTxt}${bad ? ` — ${bad.status}: ${bad.firstError}` : ''}`, 'Open Dashboard', 'Open Test File').then(a => {
       if (a === 'Open Dashboard') openDashboard(root, res.runId);
       if (a === 'Open Test File') {
         const base = path.join(root, require('./layout').pyuvmDir(root));
