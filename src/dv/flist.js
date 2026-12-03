@@ -145,6 +145,18 @@ function findCoverageDat(dir, simId) {
   return cands.find(f => fs.existsSync(f)) || null;
 }
 
+/** cocotb-coverage YAML written by a cocotb/pyuvm make. */
+function findFuncYaml(dir, simId) {
+  const sim = simId || 'verilator';
+  const cands = [
+    path.join(dir, 'out', sim, 'reports', 'functional_coverage.yml'),
+    path.join(dir, 'functional_coverage.yml'),
+    path.join(dir, 'out', 'reports', 'functional_coverage.yml'),
+    path.join(dir, 'sim_build', 'functional_coverage.yml')
+  ];
+  return cands.find(f => fs.existsSync(f)) || null;
+}
+
 /** Drop one simulator's objects so the next build picks up --coverage. Other simulators stay. */
 function resetSimBuild(dir, simId) {
   for (const sub of ['sim_build', path.join('out', simId, 'build')]) {
@@ -283,6 +295,6 @@ function relocateRootRtl(root) {
 
 module.exports = {
   DESIGN_DIR, parse, designText, projectDesign, tbText, makeSources, svMakefile,
-  outKeeps, outLayout, simTail, findCoverageDat, resetSimBuild,
+  outKeeps, outLayout, simTail, findCoverageDat, findFuncYaml, resetSimBuild,
   settleFile, settleFiles, relToDesign, sourcesText, readProject, relocateRootRtl
 };

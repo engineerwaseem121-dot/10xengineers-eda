@@ -84,7 +84,7 @@ function plannedFiles(root, cfg, opts) {
   if (model) add('testplan/testplan.yaml', plan.mergePlan(fs.existsSync(tpPath) ? read(tpPath) : null, cfg, model));
   // vendored engine so make / CI work without the extension
   if (opts.engineSrc) {
-    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'dv/flist.js', 'dv/exprtemplates.js', 'dv/expr.js', 'dv/identify.js', 'dv/library.js', 'dv/bustemplate.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
+    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/funccov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'dv/flist.js', 'dv/exprtemplates.js', 'dv/expr.js', 'dv/identify.js', 'dv/library.js', 'dv/bustemplate.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
     for (const f of list) {
       const src = path.join(opts.engineSrc, f);
       if (fs.existsSync(src)) add('.dvflow/' + (f.startsWith('dv/') ? 'engine/' + f.slice(3) : f), read(src), { engine: true });
@@ -632,9 +632,14 @@ function functionalRow(meta, exec, countable, bins, fpct) {
     const b = c.covergroups.bins;
     return Object.assign(base, { type: 'Functional (covergroup bins)', state: 'reported', pct: b && b.total ? Math.round(b.hit * 10000 / b.total) / 100 : c.covergroups.pct, hit: b ? b.hit : null, total: b ? b.total : null, note: `sampled covergroup bins: ${c.covergroups.groups.length || 'all'} covergroup type(s), merged over ${c.runs} run(s)` });
   }
-  const attributed = (meta.kind === 'cocotb' || meta.kind === 'pyuvm') && exec.length;
-  const lib = meta.libCov == null ? '' : ` · cocotb-coverage ${meta.libCov}%`;
-  const note = `${bins.filter(x => x.state === 'waived').length} waived (excluded)` + (attributed ? ' · bins attributed from the scenarios this run executed, not per-condition covergroup sampling (run the UVM testbench on Questa / VCS for sampled covergroups)' : '') + lib;
+  const pyFlow = meta.kind === 'cocotb' || meta.kind === 'pyuvm';
+  if (pyFlow && meta.funcCov && meta.funcCov.pct != null) {
+    const f = meta.funcCov;
+    return Object.assign(base, { type: 'Functional (cocotb-coverage)', state: 'reported', pct: f.pct, hit: f.hits, total: f.bins, metrics: (f.points || []).map(p => ({ metric: p.name, bins: p.bins, hits: p.hits, pct: p.pct })), note: `CoverPoint and CoverCross bins, merged over ${f.runs || 1} run(s)` });
+  }
+  if (pyFlow && meta.libCov != null) return Object.assign(base, { type: 'Functional (cocotb-coverage)', state: 'reported', pct: meta.libCov, note: 'printed by the testbench as DVFLOW_FUNCCOV' });
+  const attributed = pyFlow && exec.length;
+  const note = `${bins.filter(x => x.state === 'waived').length} waived (excluded)` + (attributed ? ' · bins attributed from the scenarios this run executed' : '');
   return Object.assign(base, { state: exec.length ? 'reported' : 'unavailable', pct: fpct, hit: countable.filter(x => x.state === 'hit').length, total: countable.length, note });
 }
 function covergroupRow(meta, caps) {
@@ -644,7 +649,7 @@ function covergroupRow(meta, caps) {
   const c = meta.codeCov;
   const uvm = meta.kind === 'uvm';
   const pyFlow = meta.kind === 'cocotb' || meta.kind === 'pyuvm';
-  if (!c || c.state !== 'reported' || c.covergroups.pct == null) return Object.assign(base, { state: uvm ? 'unavailable' : 'not collected in this flow', note: uvm ? (c && c.state !== 'reported' ? c.message : 'no covergroup data in the merged UCDB (was coverage enabled for this run?)') : pyFlow ? 'this flow does not sample SV covergroups; the functional row above is attributed from the scenarios this run executed — run the UVM testbench on Questa / VCS for sampled covergroups' : 'the simple testbench samples its own bins (row above); run the UVM testbench on Questa / VCS for covergroup coverage' });
+  if (!c || c.state !== 'reported' || c.covergroups.pct == null) return Object.assign(base, { state: uvm ? 'unavailable' : 'not collected in this flow', note: uvm ? (c && c.state !== 'reported' ? c.message : 'no covergroup data in the merged UCDB (was coverage enabled for this run?)') : pyFlow ? 'pyuvm and cocotb sample CoverPoint / CoverCross (the functional row above), not SV covergroups' : 'the simple testbench samples its own bins (row above); run the UVM testbench on Questa / VCS for covergroup coverage' });
   return Object.assign(base, { state: 'reported', pct: c.covergroups.pct, metrics: c.covergroups.metrics, groups: c.covergroups.groups, note: `${c.covergroups.groups.length} covergroup type(s)`, files: c.files });
 }
 

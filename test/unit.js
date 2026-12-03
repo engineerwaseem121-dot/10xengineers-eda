@@ -310,6 +310,17 @@ Covergroup                                             Metric       Goal       B
 `;
 const qo = { dutModules: ['fifo_controller'], dutFiles: ['fifo_controller.sv'] };
 t('covMode: old numbers and new words', () => assert.deepStrictEqual(['1', '0', 'both', 'code', 'functional', 'none', null].map(v => RUN.covMode(v, 'both')), ['both', 'functional', 'both', 'code', 'functional', 'none', 'both']));
+t('pyuvm cocotb-coverage YAML is the functional row', () => {
+  const yaml = `top:\n  cover_percentage: 80.0\n  coverage: 8\n  size: 10\ntop.a:\n  bins:_hits:\n    0: 3\n    1: 1\n  cover_percentage: 100.0\n  coverage: 2\n  size: 2\ntop.cin:\n  bins:_hits:\n    0: 4\n    1: 0\n  cover_percentage: 50.0\n  coverage: 1\n  size: 2\n`;
+  const FC = R('src/dv/funccov.js');
+  const m = FC.mergeFuncYaml([yaml]);
+  assert.strictEqual(m.pct, 75);
+  assert.deepStrictEqual(m.points.map(p => p.name), ['top.a', 'top.cin']);
+  const row = RUN.functionalRow({ kind: 'pyuvm', coverage: { functional: true }, funcCov: m, libCov: 80 }, [{ parsed: { bins: { x: 1 } } }], [], [], 16.67);
+  assert.strictEqual(row.type, 'Functional (cocotb-coverage)');
+  assert.strictEqual(row.pct, 75);
+  assert.strictEqual(row.metrics.length, 2);
+});
 t('cocotb and pyuvm on Verilator default to code + functional coverage', () => {
   assert.strictEqual(RUN.pythonFlowCovDefault('verilator'), 'both');
   assert.strictEqual(RUN.pythonFlowCovDefault('icarus'), 'functional');

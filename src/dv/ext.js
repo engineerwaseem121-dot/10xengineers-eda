@@ -497,15 +497,19 @@ function register(context) {
     if (kind.v === 'cocotb') return runCocotbTest(root, cfg);
     if (kind.v === 'pyuvm') return runPyuvmTest(root, cfg);
     const simId = await pickSimulator('lightweight', cfg.simulator); if (!simId) return;
-    const test = await vscode.window.showQuickPick(cfg.tests, { placeHolder: 'Test' }); if (!test) return;
-    const sd = await askSeeds(`'${test}'`, cfg.seeds[0] || 1); if (!sd) return;
+    const picked = await vscode.window.showQuickPick(cfg.tests.map(t => ({ label: t, picked: true })), { placeHolder: 'SystemVerilog tests to run — select one or more', canPickMany: true, ignoreFocusOut: true });
+    if (!picked || !picked.length) return;
+    const tests = picked.map(p => p.label);
+    const sd = await askSeeds(tests.length === 1 ? `'${tests[0]}'` : `${tests.length} tests`, cfg.seeds[0] || 1); if (!sd) return;
     const seeds = sd.seeds;
     const conf = cfg.configs.length > 1 ? await vscode.window.showQuickPick(cfg.configs.map(c => ({ label: c.name, description: JSON.stringify(c.params) })), { placeHolder: 'DUT configuration' }) : { label: cfg.configs[0].name };
     if (!conf) return;
-    const w = await askWaves('Waveforms for this single test?'); if (!w) return;
+    const w = await askWaves(tests.length === 1 ? 'Waveforms for this test?' : 'Waveforms for these tests?'); if (!w) return;
     const covOn = await pickCoverage(simId, false); if (covOn == null) return;
-    out.appendLine(`> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} run --sim ${simId} --test ${test} ${seedArg(sd)} --config ${conf.label} --waves ${w.v} --cov ${covOn}`);
-    return execute(root, { sim: simId, tests: [test], seeds, configs: [conf.label], waves: w.v, cov: covOn, suite: 'single' }, `DV: ${test} on ${simId} × ${seeds.length} run(s)`);
+    const testsArg = tests.length === 1 ? `--test ${tests[0]}` : `--tests ${tests.join(',')}`;
+    const verb = tests.length === 1 ? 'run' : 'regress';
+    out.appendLine(`> terminal equivalent: ${sim.IS_WIN ? '.\\dvflow.cmd' : './dvflow.sh'} ${verb} --sim ${simId} ${testsArg} ${seedArg(sd)} --config ${conf.label} --waves ${w.v} --cov ${covOn}`);
+    return execute(root, { sim: simId, tests, seeds, configs: [conf.label], waves: w.v, cov: covOn, suite: tests.length === 1 ? 'single' : 'custom' }, `DV: ${tests.join(', ')} on ${simId} × ${seeds.length} run(s)`);
   }
 
   async function runRegression() {
@@ -514,7 +518,7 @@ function register(context) {
     // Full suite vs a single test first
     const scope = await vscode.window.showQuickPick([
       { label: '$(run-all) Full regression', description: 'a suite × seeds × configs', v: 'full' },
-      { label: '$(play) Single test', description: 'one test (same prompts as Run Test)', v: 'single' }
+      { label: '$(checklist) Choose tests', description: 'one or more, with checkboxes', v: 'single' }
     ], { placeHolder: 'Run a full regression or a single test?', ignoreFocusOut: true });
     if (!scope) return;
     if (scope.v === 'single') return runTest();

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.4
+- **Simple SystemVerilog runs use the same test checkboxes.** Run Test and Run Regression → Choose tests list every test with a checkbox, so one test or several can be selected, the same way UVM, cocotb and pyuvm already work.
+- **pyuvm functional coverage is on the dashboard.** CoverPoint and CoverCross bins from cocotb-coverage are the functional-coverage row (percentage and each point), instead of only a note under the scenario bins. cocotb uses the same row.
+
 ## 0.29.3
 - **cocotb and pyuvm on Verilator show code coverage.** A Verilator run collects line, branch, expression and toggle coverage of the DUT and puts it on the dashboard next to the functional bins, the same row a SystemVerilog or UVM run already shows. `--cov functional` still skips it. Icarus stays functional only.
 

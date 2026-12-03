@@ -107,6 +107,8 @@ async function run(root, cfg, o) {
       const cand = require('./flist').findCoverageDat(dir, simId);
       if (cand) { try { fs.renameSync(cand, path.join(rd, 'coverage.dat')); } catch (e) { try { fs.copyFileSync(cand, path.join(rd, 'coverage.dat')); fs.rmSync(cand, { force: true }); } catch (e2) { /* keep going */ } } }
     }
+    const yml = require('./flist').findFuncYaml(dir, simId);
+    if (yml) { try { fs.copyFileSync(yml, path.join(rd, 'functional_coverage.yml')); } catch (e) { /* the log still has DVFLOW_FUNCCOV */ } }
     const text = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8') : '';
     const parsed = runner.parseSimLog(text);
     let status;
@@ -133,7 +135,8 @@ async function run(root, cfg, o) {
   }
   let report = null;
   try {
-    const pub = require('./external').publish(root, cfg, { kind: 'cocotb', runId, simId, det, started: new Date(t0).toISOString(), runs, codeCov, covModes, build: { failed: runs.length > 0 && runs.every(r => r.status === 'ERROR'), errors: [], commands, log: runs[0] ? runs[0].dir + '/sim.log' : null } });
+    const funcCov = require('./funccov').fromRuns(runBase, runs);
+    const pub = require('./external').publish(root, cfg, { kind: 'cocotb', runId, simId, det, started: new Date(t0).toISOString(), runs, codeCov, funcCov, covModes, build: { failed: runs.length > 0 && runs.every(r => r.status === 'ERROR'), errors: [], commands, log: runs[0] ? runs[0].dir + '/sim.log' : null } });
     report = pub.report;
     log(`   dashboard:       ${report}`);
     log(`   test plan:       ${require('./layout').planYaml(root)}`);
