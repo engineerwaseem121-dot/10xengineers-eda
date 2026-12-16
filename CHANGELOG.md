@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.10
+- **Marketplace name.** The title is `10x EDA: Verilog, SystemVerilog, UVM, SV_Tb, UVM_Tb, Waveform Analyzer, RTL, FSM viewer`.
+
 ## 0.29.9
 - **Marketplace name.** The title is `10x EDA: Verilog, SystemVerilog, SV, RTL, UVM, Waveform`. "Waves" stays a search keyword and is no longer in the name. SystemVerilog is in the name because that is the word people type.
 

@@ -1,4 +1,4 @@
-# 10x EDA: Verilog, SystemVerilog, SV, RTL, UVM, Waveform
+# 10x EDA: Verilog, SystemVerilog, UVM, SV_Tb, UVM_Tb, Waveform Analyzer, RTL, FSM viewer
 
 **The design-verification suite for VS Code.** Open one RTL file and get self-checking SystemVerilog, UVM and cocotb testbenches, regressions on Icarus, Verilator, Questa or VCS, a live dashboard, an Excel test plan, waveforms with protocol decoders, formal proof and sign-off. No simulator install and no license are needed for the open-source flow.
 
