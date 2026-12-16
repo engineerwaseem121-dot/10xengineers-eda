@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.8
+- **Marketplace name.** The extension title is now `10x EDA: Verilog, SV, RTL, UVM, Waveform, Waves`, so those search words are in the name. The install id stays `WaseemAbbas.10xengineer-eda`.
+
 ## 0.29.7
 - **Marketplace search.** The listing name and the short description include Verilog, SystemVerilog, SV, UVM, RTL, and waveforms. The keyword list is the 30 terms the Marketplace indexes, including waveform, waveforms, waves, and VCD.
 
