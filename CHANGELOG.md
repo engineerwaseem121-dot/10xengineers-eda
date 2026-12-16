@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.9
+- **Marketplace name.** The title is `10x EDA: Verilog, SystemVerilog, SV, RTL, UVM, Waveform`. "Waves" stays a search keyword and is no longer in the name. SystemVerilog is in the name because that is the word people type.
+
 ## 0.29.8
 - **Marketplace name.** The extension title is now `10x EDA: Verilog, SV, RTL, UVM, Waveform, Waves`, so those search words are in the name. The install id stays `WaseemAbbas.10xengineer-eda`.
 
