@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.7
+- **Marketplace search.** The listing name and the short description include Verilog, SystemVerilog, SV, UVM, RTL, and waveforms. The keyword list is the 30 terms the Marketplace indexes, including waveform, waveforms, waves, and VCD.
+
 ## 0.29.6
 - **A non-synthesizable testbench opens as a block diagram.** Clock, reset, stimulus, interfaces, the DUT and monitors are drawn from the source when the file has `initial` blocks, delays, file reads or an interface. Yosys is not used for that file. Double-click a block to open its line. Command: Schematic: Show Testbench Diagram.
 - **slang lints on open and on save.** When slang is installed (on PATH, beside yosys, or in an OSS CAD Suite folder) it is the linter. Verilator, then Icarus, are used only when slang is not there.
