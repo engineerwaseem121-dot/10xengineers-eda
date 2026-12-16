@@ -447,6 +447,7 @@ function activate(context) {
   // Excel viewer: test plans and coverage workbooks open in a VS Code tab
   require('./src/xlsxview').register(context, { nonce, csp });
   require('./src/netlist').register(context, { nonce, csp, revealLine });
+  require('./src/tbdiag').register(context, { nonce, csp, revealLine });
   sub(vscode.window.registerCustomEditorProvider('tenxDebug.waveform', new WaveEditorProvider(fsmIndex), {
     webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true
   }));
@@ -501,7 +502,7 @@ function activate(context) {
     const res = await lint.lintFile(doc.uri.fsPath, cfg());
     if (res.missing && explicit) vscode.window.showWarningMessage(`10xEngineers EDA: linter '${res.tool}' not found on PATH. Set tenxDebug.lint.* in settings.`);
     if (!res.tool) {
-      if (explicit) vscode.window.showWarningMessage('10xEngineers EDA: no linter found. Install Verilator or Icarus Verilog (iverilog) and make sure it is on PATH.');
+      if (explicit) vscode.window.showWarningMessage('10xEngineers EDA: no linter found. Install slang (preferred), Verilator, or Icarus Verilog and make sure it is on PATH.');
       return;
     }
     const wf = waveApi.filterDiagnostics(doc, res.items);
@@ -516,6 +517,8 @@ function activate(context) {
     else if (explicit) vscode.window.setStatusBarMessage(`10xEngineers EDA: ${res.tool} reported ${res.items.length} issue(s)${wf.waived ? `, ${wf.waived} waived` : ''}`, 4000);
   };
   sub(vscode.workspace.onDidSaveTextDocument(d => { if (cfg().get('lint.onSave', true)) runLint(d, false); }));
+  sub(vscode.workspace.onDidOpenTextDocument(d => { if (cfg().get('lint.onOpen', true)) runLint(d, false); }));
+  if (cfg().get('lint.onOpen', true)) vscode.workspace.textDocuments.forEach(d => runLint(d, false));
 
   // --- language features
   sub(vscode.languages.registerDocumentSymbolProvider(HDL_SELECTOR, {

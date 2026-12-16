@@ -441,8 +441,11 @@ Example: `{"signal":[{"name":"req","wave":"01..0.","node":".a..b."},{"name":"ack
 - Double-click a cell to jump to its RTL line (from the Yosys `src` attribute).
 - **What drives this?** and **What does it drive?** highlight the fan-in or fan-out cone of the selection, stopping at the first register. They work from the schematic, or from the editor: put the cursor on a signal name, right-click, then *Schematic: What Drives This?*
 
+### Testbench block diagram
+*Schematic: Show Testbench Diagram* draws a testbench that Yosys cannot synthesize (`initial`, `#` delays, `$fscanf` / `$fopen` / `$readmem`, or an `interface`). The picture has the clock, reset, stimulus, interface buses, the DUT instance and the checkers or monitors. Double-click a block to open that line. *Schematic: Synthesize with Yosys and Show* opens this diagram instead of Yosys when the file is a testbench. A code lens above the testbench module opens it too.
+
 ### Lint findings + waivers
-Linter output (slang / Verilator / Icarus) and the FSM checks appear in the Problems panel. Each finding has quick fixes:
+slang runs when a Verilog or SystemVerilog file is opened and when it is saved, if slang is on PATH, next to the configured yosys binary, or in an OSS CAD Suite `bin` folder. Verilator is next, then Icarus. Linter output and the FSM checks appear in the Problems panel. Each finding has quick fixes:
 - **Waive here**, which records the rule, file, line text, reason, owner and optional expiry in `.tenx-waivers.json`
 - **Waive in this whole file**
 - **Add an inline waiver comment**: `// tenx-lint-waive RULE: reason`

@@ -2,7 +2,7 @@
   "name": "10xengineer-eda",
   "displayName": "10x EDA",
   "description": "Verilog, SystemVerilog and UVM verification in VS Code: generate SV/UVM/cocotb testbenches from RTL, run Icarus/Verilator/Questa/VCS regressions, waveforms, coverage, formal and sign-off. Docker installs the open-source tools automatically.",
-  "version": "0.29.5",
+  "version": "0.29.6",
   "publisher": "WaseemAbbas",
   "repository": {
     "type": "git",
@@ -737,6 +737,12 @@
         "category": "10x EDA"
       },
       {
+        "command": "tenxDebug.tbdiag.show",
+        "title": "Schematic: Show Testbench Diagram",
+        "category": "10x EDA",
+        "icon": "$(circuit-board)"
+      },
+      {
         "command": "tenxDebug.lint.waive",
         "title": "Lint: Waive Finding",
         "category": "10x EDA"
@@ -834,6 +840,11 @@
           "command": "tenxDebug.showFsm",
           "when": "resourceLangId == systemverilog || resourceLangId == verilog",
           "group": "navigation@1"
+        },
+        {
+          "command": "tenxDebug.tbdiag.show",
+          "when": "resourceLangId == systemverilog || resourceLangId == verilog",
+          "group": "navigation@2"
         }
       ],
       "explorer/context": [
@@ -1070,6 +1081,11 @@
           "group": "2_rtl@1"
         },
         {
+          "command": "tenxDebug.tbdiag.show",
+          "when": "resourceLangId == systemverilog || resourceLangId == verilog",
+          "group": "2_rtl@3"
+        },
+        {
           "command": "tenxDebug.netlist.open",
           "when": "resourceExtname == .json",
           "group": "2_rtl@2"
@@ -1127,6 +1143,10 @@
         {
           "command": "tenxDebug.showFsm",
           "group": "4_vis@0"
+        },
+        {
+          "command": "tenxDebug.tbdiag.show",
+          "group": "4_vis@1"
         }
       ]
     },
@@ -1341,7 +1361,7 @@
           ],
           "default": "auto",
           "order": 30,
-          "markdownDescription": "### Lint & language\n\nLinter / semantic checker for Verilog/SystemVerilog. 'auto' uses slang, then Verilator, then Icarus Verilog — whichever is on PATH. slang gives full semantic errors (undeclared names, unknown types/members/ports) using the project's files.f."
+          "markdownDescription": "### Lint & language\n\nLinter / semantic checker for Verilog/SystemVerilog. 'auto' uses slang, then Verilator, then Icarus Verilog. slang is also found in an OSS CAD Suite install next to yosys, and it gives full semantic errors (undeclared names, unknown types/members/ports) using the project's files.f. Lint runs when a file is opened and when it is saved."
         },
         "tenxDebug.lint.slangPath": {
           "type": "string",
@@ -1683,7 +1703,13 @@
         "tenxDebug.lint.onSave": {
           "type": "boolean",
           "default": true,
-          "description": "Run the linter when a Verilog/SystemVerilog file is saved.",
+          "description": "Run the linter when a Verilog/SystemVerilog file is saved. slang is used when it is installed.",
+          "order": 31
+        },
+        "tenxDebug.lint.onOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the linter when a Verilog/SystemVerilog file is opened. slang is used when it is installed.",
           "order": 31
         },
         "tenxDebug.lint.verilatorPath": {

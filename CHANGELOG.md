@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.6
+- **A non-synthesizable testbench opens as a block diagram.** Clock, reset, stimulus, interfaces, the DUT and monitors are drawn from the source when the file has `initial` blocks, delays, file reads or an interface. Yosys is not used for that file. Double-click a block to open its line. Command: Schematic: Show Testbench Diagram.
+- **slang lints on open and on save.** When slang is installed (on PATH, beside yosys, or in an OSS CAD Suite folder) it is the linter. Verilator, then Icarus, are used only when slang is not there.
+
 ## 0.29.5
 - **Run Regression lists each SystemVerilog test with a checkbox.** smoke, boundary, reset, random and the other tests start checked. Clear a box to leave that test out. The old smoke/full suite list is no longer the picker.
 

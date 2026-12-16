@@ -619,5 +619,93 @@ t('coverage.dat covergroup bins are not counted as code coverage', () => {
   assert.strictEqual(VC.covergroupsOf(real).bins.total, 1);
 });
 
+console.log('testbench diagram');
+const DIAG = R('src/tbdiag.js');
+const TB_SRC = `
+interface bus_if;
+  logic [7:0] data;
+endinterface
+module tb_adder;
+  logic clk = 0;
+  always #5 clk = ~clk;
+  logic rst = 1;
+  logic [7:0] in_a;
+  wire [8:0] sum;
+  bus_if bus ();
+  adder #(.W(8)) dut (
+    .clk(clk),
+    .rst(rst),
+    .a(in_a),
+    .sum(sum),
+    .bus(bus)
+  );
+  task automatic drive(input logic [7:0] v_a);
+    in_a = v_a;
+  endtask
+  task automatic check_all();
+    if (sum !== in_a) $display("mismatch");
+  endtask
+  initial begin
+    #(1000);
+    $display("DVFLOW_TIMEOUT");
+    $finish;
+  end
+  initial begin
+    rst = 0;
+    drive(8'h1);
+    check_all();
+  end
+  sva_adder u_sva (.clk(clk), .sum(sum));
+endmodule
+module adder(input [7:0] a, output [8:0] sum);
+  assign sum = a;
+endmodule
+`;
+t('a testbench with initial and delays is non-synthesizable', () => assert.strictEqual(DIAG.isNonSynth(TB_SRC), true));
+t('plain RTL is left to Yosys', () => assert.strictEqual(DIAG.isNonSynth('module adder(input [7:0] a, output [8:0] sum);\n  assign sum = a + 1;\nendmodule\n'), false));
+t('testbench diagram shows clock, stimulus, interface, DUT and checker', () => {
+  const g = DIAG.buildDiagram(TB_SRC);
+  assert.strictEqual(g.top, 'tb_adder');
+  assert.strictEqual(g.nonSynth, true);
+  const kinds = g.nodes.map(n => n.kind + ':' + n.name).sort();
+  assert.ok(kinds.includes('clock:clock'), kinds.join(','));
+  assert.ok(kinds.includes('stimulus:stimulus'), kinds.join(','));
+  assert.ok(kinds.includes('interface:bus'), kinds.join(','));
+  assert.ok(kinds.includes('dut:dut'), kinds.join(','));
+  assert.ok(kinds.includes('monitor:checker'), kinds.join(','));
+  assert.ok(kinds.includes('monitor:u_sva'), kinds.join(','));
+  const dut = g.nodes.find(n => n.id === 'dut:dut');
+  assert.strictEqual(dut.detail, 'adder');
+  const stim = g.edges.find(e => e.from === 'stimulus:stimulus' && e.to === 'dut:dut');
+  assert.ok(stim && stim.label.includes('a'), JSON.stringify(stim));
+  const bus = g.edges.find(e => e.from === 'interface:bus' && e.to === 'dut:dut');
+  assert.ok(bus, 'interface connects to the DUT');
+});
+
+console.log('slang lint parse');
+const LINT = R('src/lint.js');
+t('slang diagnostics keep this file and drop notes and other files', () => {
+  const file = path.resolve('tb.sv');
+  const out = [
+    'tb.sv:10:5: error: use of undeclared identifier \'foo\' [-Wundeclared]',
+    'tb.sv:12:1: warning: unused variable \'bar\'',
+    'tb.sv:14:1: note: declared here',
+    'other.sv:3:1: error: missing module'
+  ].join('\n');
+  const items = LINT.parseSlang(out, file, process.cwd());
+  assert.strictEqual(items.length, 2);
+  assert.strictEqual(items[0].severity, 'error');
+  assert.strictEqual(items[0].line, 9);
+  assert.strictEqual(items[0].col, 4);
+  assert.strictEqual(items[0].code, '-Wundeclared');
+  assert.strictEqual(items[1].severity, 'warning');
+});
+t('slang is searched beside yosys and in OSS CAD Suite', () => {
+  const cfg = { get: (k, d) => (k === 'netlist.yosysPath' ? 'D:/oss-cad-suite/bin/yosys.exe' : d) };
+  const c = LINT.slangCandidates(cfg);
+  assert.strictEqual(c[0], 'slang');
+  assert.ok(c.some(p => /slang\.exe$/i.test(p) && /oss-cad-suite/i.test(p)), c.join('\n'));
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

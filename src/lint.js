@@ -1,6 +1,8 @@
 'use strict';
-/* Thin wrapper around Verilator (--lint-only) and Icarus Verilog (-t null). */
+/* Thin wrapper around slang, Verilator (--lint-only) and Icarus Verilog (-t null).
+ * auto prefers slang, including an OSS CAD Suite install that is not on PATH. */
 const cp = require('child_process');
+const os = require('os');
 const path = require('path');
 
 function run(cmd, args, cwd, timeout = 30000) {
@@ -30,13 +32,47 @@ function samePath(a, b) {
   return n(a) === n(b) || path.basename(a).toLowerCase() === path.basename(b).toLowerCase();
 }
 
+function slangCandidates(cfg) {
+  const exe = process.platform === 'win32' ? 'slang.exe' : 'slang';
+  const set = [];
+  const add = p => { if (p && !set.includes(p)) set.push(p); };
+  add(cfg.get('lint.slangPath', 'slang'));
+  const yosys = cfg.get('netlist.yosysPath', '');
+  if (yosys && yosys !== 'yosys') add(path.join(path.dirname(yosys), exe));
+  const home = os.homedir();
+  const roots = [
+    process.env.OSS_CAD_SUITE && path.join(process.env.OSS_CAD_SUITE, 'bin'),
+    path.join(home, 'oss-cad-suite', 'bin'),
+    path.join(home, 'Documents', 'oss-cad-suite', 'bin'),
+    process.platform === 'win32' ? 'C:\\oss-cad-suite\\bin' : '/opt/oss-cad-suite/bin',
+    '/usr/local/oss-cad-suite/bin'
+  ];
+  roots.forEach(r => { if (r) add(path.join(r, exe)); });
+  return set;
+}
+
+function parseSlang(out, file, cwd) {
+  const items = [];
+  const re = /^(.+?):(\d+):(?:(\d+):)?\s*(error|warning|note):\s*(.*?)(?:\s*\[(-W[\w-]+)\])?\s*$/gm;
+  let m;
+  while ((m = re.exec(out))) {
+    if (m[4] === 'note') continue;
+    if (!samePath(path.resolve(cwd || '', m[1]), file)) continue;
+    items.push({ severity: m[4], code: m[6] || '', line: +m[2] - 1, col: m[3] ? +m[3] - 1 : 0, message: m[5] });
+  }
+  return items;
+}
+
 async function resolveTool(cfg) {
   const tool = cfg.get('lint.tool', 'auto');
   if (tool === 'none') return null;
   const ver = cfg.get('lint.verilatorPath', 'verilator');
   const iv = cfg.get('lint.iverilogPath', 'iverilog');
-  const sl = cfg.get('lint.slangPath', 'slang');
-  if ((tool === 'auto' || tool === 'slang') && await available(sl, '--version')) return { kind: 'slang', cmd: sl };
+  if (tool === 'auto' || tool === 'slang') {
+    for (const c of slangCandidates(cfg)) {
+      if (await available(c, '--version')) return { kind: 'slang', cmd: c };
+    }
+  }
   if ((tool === 'auto' || tool === 'verilator') && await available(ver, '--version')) return { kind: 'verilator', cmd: ver };
   if (tool === 'auto' || tool === 'iverilog') {
     // Not on PATH: try the standard install folders (the same ones the DV flow checks).
@@ -45,6 +81,7 @@ async function resolveTool(cfg) {
       if (await available(c, '-V')) return { kind: 'iverilog', cmd: c };
     }
   }
+  if (tool === 'slang') return { kind: 'missing', cmd: cfg.get('lint.slangPath', 'slang') };
   return tool === 'auto' ? null : { kind: 'missing', cmd: tool === 'verilator' ? ver : iv };
 }
 
@@ -52,8 +89,14 @@ async function lintFile(file, cfg) {
   let tool = await resolveTool(cfg);
   // nothing installed locally: lint with Verilator from the container toolchain (when set up and the file is mounted)
   const want = cfg.get('lint.tool', 'auto');
-  if ((!tool || tool.kind === 'missing') && (want === 'auto' || want === 'verilator')) {
-    try { if (require('./dv/container').canRun([file])) tool = { kind: 'verilator', cmd: 'ctr:verilator' }; } catch (e) { /* keep */ }
+  if (!tool || tool.kind === 'missing') {
+    try {
+      const ct = require('./dv/container');
+      if (ct.canRun([file])) {
+        if ((want === 'auto' || want === 'slang') && await available('ctr:slang', '--version')) tool = { kind: 'slang', cmd: 'ctr:slang' };
+        else if (want === 'auto' || want === 'verilator') tool = { kind: 'verilator', cmd: 'ctr:verilator' };
+      }
+    } catch (e) { /* keep the local result */ }
   }
   if (!tool) return { tool: null, items: [] };
   if (tool.kind === 'missing') return { tool: tool.cmd, missing: true, items: [] };
@@ -66,14 +109,9 @@ async function lintFile(file, cfg) {
     let flist = null;
     for (let d = dir, k = 0; k < 4 && !flist; k++, d = path.dirname(d)) for (const n of ['files.f', 'src_files.list']) if (fs.existsSync(path.join(d, n))) { flist = path.join(d, n); break; }
     const args = flist ? ['-f', flist, '--ignore-unknown-modules', ...extra] : ['--ignore-unknown-modules', '-I', dir, ...extra, file];
-    const r = await run(tool.cmd, args, flist ? path.dirname(flist) : dir);
-    const re = /^(.+?):(\d+):(\d+):\s*(error|warning|note):\s*(.*?)(?:\s*\[(-W[\w-]+)\])?$/gm;
-    let m;
-    while ((m = re.exec(r.out))) {
-      if (m[4] === 'note' || !samePath(path.resolve(flist ? path.dirname(flist) : dir, m[1]), file)) continue;
-      items.push({ severity: m[4], code: m[6] || '', line: +m[2] - 1, col: +m[3] - 1, message: m[5] });
-    }
-    return { tool: 'slang', items };
+    const cwd = flist ? path.dirname(flist) : dir;
+    const r = await run(tool.cmd, args, cwd);
+    return { tool: 'slang', items: parseSlang(r.out, file, cwd) };
   }
   if (tool.kind === 'verilator') {
     const r = await run(tool.cmd, ['--lint-only', '-Wno-fatal', '--bbox-unsup', '-I' + dir, ...extra, file], dir);
@@ -106,4 +144,4 @@ async function lintFile(file, cfg) {
   return { tool: tool.kind, items };
 }
 
-module.exports = { lintFile };
+module.exports = { lintFile, parseSlang, slangCandidates, resolveTool };

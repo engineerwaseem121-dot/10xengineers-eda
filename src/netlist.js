@@ -209,6 +209,11 @@ function register(context, deps) {
     const file = uri instanceof vscode.Uri ? uri.fsPath : ed && ed.document.fileName;
     if (!file) return;
     const text = fs.readFileSync(file, 'utf8');
+    const tbdiag = require('./tbdiag');
+    if (tbdiag.isNonSynth(text)) {
+      await vscode.commands.executeCommand('tenxDebug.tbdiag.show', vscode.Uri.file(file));
+      return;
+    }
     const mods = [...text.matchAll(/^\s*module\s+(\w+)/gm)].map(m => m[1]);
     const top = mods.length > 1 ? await vscode.window.showQuickPick(mods, { placeHolder: 'Top module' }) : mods[0];
     const out = file.replace(/\.[^.]+$/, '') + '.netlist.json';

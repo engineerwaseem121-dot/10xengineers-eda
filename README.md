@@ -216,7 +216,7 @@ Run it with **DV: Run Regression** (or `dvflow uvm --sim questa|vcs|verilator`).
 ### UVM tools, language support and more
 - **UVM tooling:** the architecture diagram, class graph, `config_db` cross-reference, UVM lint, and generators for extra sequence items and sequences.
 - **Language support:** SystemVerilog highlighting, completion, go to definition, references, hover and inlay hints.
-- **Lint and structure:** lint with waivers and quick fixes, Yosys schematics with *what drives this?*, and FSM diagrams.
+- **Lint and structure:** slang lint on open and save (Verilator or Icarus when slang is not installed), waivers and quick fixes, Yosys schematics with *what drives this?*, a testbench block diagram for non-synthesizable benches, and FSM diagrams.
 - **Other:** WaveDrom diagrams turned into SVA, RISC-V assembly, and an MCP server so AI agents can run and read your regressions.
 
 ## Project structure
