@@ -1,0 +1,17 @@
+#!/bin/sh
+# Compile a testbench with AsFigo IVL_UVM on Icarus Verilog.
+# The package and the top module are added around the files you pass.
+#
+#   ivl-uvm -o sim.vvp my_test.sv && vvp -n sim.vvp
+#
+# This is a subset of UVM for Icarus. Accellera UVM testbenches still use
+# Verilator with UVM_HOME=/opt/uvm.
+set -u
+home="${IVL_UVM_HOME:-/opt/ivl_uvm}"
+exec iverilog \
+  -c "${home}/scripts/ivl_uvm_cmds.f" \
+  -DVW_IVLOG_GO2UVM -DIVL_UVM -g2012 \
+  -I"${home}/ivl_uvm_src" \
+  "${home}/ivl_uvm_src/ivl_uvm_pkg.sv" \
+  "$@" \
+  "${home}/ivl_uvm_src/ivl_uvm_top.svh"

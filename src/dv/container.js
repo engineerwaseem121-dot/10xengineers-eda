@@ -30,7 +30,7 @@ const SPEC = (() => {
   for (const f of [process.env.DVFLOW_IMAGE_SPEC, path.join(__dirname, '..', '..', 'container', 'image.json')]) {
     try { if (f) return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* next */ }
   }
-  return { repository: 'ghcr.io/engineerwaseem121-dot/eda-tools', version: '1.0.1', compat: '1' };
+  return { repository: 'ghcr.io/engineerwaseem121-dot/eda-tools', version: '1.0.2', compat: '1' };
 })();
 const DEFAULT_IMAGE = `${SPEC.repository}:${SPEC.version}`;
 const LEGACY_IMAGE = '10xengineers/eda-tools:1';          // locally built image of extension versions before 0.16
@@ -300,7 +300,7 @@ function requirePythonCoverage() {
   const r = execSync('python', ['-c', 'import cocotb_coverage']);
   if (r.code === 0) return;
   const detail = ((r.out || '') + (r.err || '') + (r.error || '')).split(/\r?\n/).map(s => s.trim()).filter(Boolean)[0] || 'import failed';
-  throw Object.assign(new Error(`The toolchain image has no cocotb-coverage (${detail}). Rebuild or pull ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1, which installs cocotb==2.1.0, pyuvm==5.0.0 and cocotb-coverage==2.0 together. Do not install cocotb-coverage 1.2.0; it downgrades cocotb.`), { exitCode: 2 });
+  throw Object.assign(new Error(`The toolchain image has no cocotb-coverage (${detail}). Rebuild or pull ${DEFAULT_IMAGE}, which installs cocotb==2.1.0, pyuvm==5.0.0 and cocotb-coverage==2.0 together. Do not install cocotb-coverage 1.2.0; it downgrades cocotb.`), { exitCode: 2 });
 }
 
 /** can a non-simulator tool (lint, yosys, sby, python…) fall back to the container for these host paths? */

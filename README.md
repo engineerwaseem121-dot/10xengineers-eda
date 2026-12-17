@@ -10,7 +10,7 @@
 
 ## What it supports
 
-Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1`, or from your own installation. QuestaSim / ModelSim and Synopsys VCS use your installation and license (**DV: Configure Simulators**, **DV: Check Tools**). Windows uses Docker Desktop or Docker Engine in WSL. Linux uses Docker directly. The editor is VS Code.
+Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.2`, or from your own installation. QuestaSim / ModelSim and Synopsys VCS use your installation and license (**DV: Configure Simulators**, **DV: Check Tools**). Windows uses Docker Desktop or Docker Engine in WSL. Linux uses Docker directly. The editor is VS Code.
 
 ### Simulators
 
@@ -19,7 +19,7 @@ Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-
 <tr><th>Tool</th><th>Testbenches</th><th>Coverage</th></tr>
 </thead>
 <tbody>
-<tr><td>Icarus Verilog 12</td><td>SystemVerilog, cocotb, pyuvm</td><td>Functional bins from the scenarios the run executed</td></tr>
+<tr><td>Icarus Verilog 14.0 (devel)</td><td>SystemVerilog, cocotb, pyuvm, and IVL_UVM (a UVM subset, via <code>ivl-uvm</code>)</td><td>Functional bins from the scenarios the run executed</td></tr>
 <tr><td>Verilator 5.054</td><td>SystemVerilog, UVM, cocotb, pyuvm</td><td>Code coverage (line, branch, toggle). UVM covergroups from Verilator 5.036 up</td></tr>
 <tr><td>QuestaSim / ModelSim</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
 <tr><td>Synopsys VCS</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
@@ -27,7 +27,7 @@ Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-
 </tbody>
 </table>
 
-The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0.
+The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0. Icarus in the image is the 14.0 development build, with [IVL_UVM](https://github.com/AsFigo/ivl_uvm) at `/opt/ivl_uvm`. `ivl-uvm` compiles a file against that library. The generated `uvm/` environment is Accellera UVM and still runs on Verilator, Questa, or VCS.
 
 ### Testbenches
 

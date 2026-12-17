@@ -6,8 +6,8 @@ The first run that needs a tool downloads one image with all of them (about 1.2 
 
 | Tool | Used for |
 |---|---|
-| Icarus Verilog 12 | Simple testbenches |
-| Verilator 5.054 + UVM | Fast simulation, code coverage, UVM with no license |
+| Icarus Verilog 14.0 (devel) + IVL_UVM | Simple testbenches, and a UVM subset through `ivl-uvm` |
+| Verilator 5.054 + UVM | Fast simulation, code coverage, Accellera UVM with no license |
 | Yosys, SymbiYosys | Schematics, synthesis, formal proofs, equivalence checks |
 | Python with cocotb 2.1, pyuvm | Python testbenches |
 

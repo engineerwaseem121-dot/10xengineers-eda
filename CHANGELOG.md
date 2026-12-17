@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.11
+- **Toolchain image 1.0.2.** Icarus Verilog is the 14.0 development build (`steveicarus/iverilog` `c7a896b`, 17 Dec 2026), built in the image. Ubuntu's Icarus 12 package and the Icarus 13.0 tag do not have the SystemVerilog support [IVL_UVM](https://github.com/AsFigo/ivl_uvm) needs.
+- **IVL_UVM is in the image.** [AsFigo/ivl_uvm](https://github.com/AsFigo/ivl_uvm) `7519c13` is installed at `/opt/ivl_uvm` (`IVL_UVM_HOME`). `ivl-uvm -o sim.vvp my_test.sv` compiles a testbench against it. This is a UVM subset for Icarus (messages, components, phases, factory, sequences, TLM, `uvm_config_db`). The generated Accellera UVM environment still runs on Verilator, Questa, or VCS.
+
 ## 0.29.10
 - **Marketplace name.** The title is `10x EDA: Verilog, SystemVerilog, UVM, SV_Tb, UVM_Tb, Waveform Analyzer, RTL, FSM viewer`.
 

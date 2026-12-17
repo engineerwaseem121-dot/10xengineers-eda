@@ -4,16 +4,17 @@ The extension can run the open-source tools from a container image, so you don't
 
 | Tool | Used for |
 |---|---|
-| Icarus Verilog | Simple (lightweight) testbenches |
+| Icarus Verilog 14.0 (devel) | Simple (lightweight) testbenches. Development build, pinned commit |
+| IVL_UVM | UVM subset for Icarus (`/opt/ivl_uvm`, command `ivl-uvm`). Not a replacement for the generated Accellera UVM bench |
 | Verilator | Lint, fast simulation, code coverage, UVM |
 | Accellera UVM library | UVM testbenches on Verilator (`/opt/uvm`) |
 | GHDL | VHDL simulation |
 | Yosys + SymbiYosys (z3, boolector) | Schematics, formal verification |
 | gtkwave CLI tools | FST ↔ VCD conversion |
 | Python: cocotb 2.1.0, pyuvm 5.0.0, cocotb-coverage 2.0, pytest | Python testbenches |
+| make, g++, git | Makefile flows |
 
 A local virtualenv uses the same pins: `pip install -r container/local-requirements.txt`. Do not install cocotb-coverage 1.2.0; that release downgrades cocotb to 1.9.2.
-| make, g++, git | Makefile flows |
 
 Commercial simulators (Questa, VCS) always run from your own installation.
 
@@ -66,7 +67,7 @@ From a terminal: `dvflow toolchain pull` (download now), `dvflow toolchain updat
 Nothing else changes. In the default **auto** mode, the extension uses a tool installed on your machine when it finds one, and the container otherwise. Every place that runs a tool works this way:
 
 - DV: Run Test, Run Regression and Doctor
-- UVM on Verilator
+- UVM on Verilator (Accellera). Icarus can compile an IVL_UVM bench with `ivl-uvm`
 - Lint
 - Schematics
 - Formal

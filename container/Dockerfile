@@ -3,8 +3,10 @@
 # 10xEngineers EDA — open-source verification toolchain image (version: see IMAGE_VERSION / image.json).
 # Lets the extension run simulation / lint / formal / synthesis without the user installing anything but Docker.
 #
-#   Icarus Verilog 12.0      SystemVerilog simulation (simple testbenches)
-#   Verilator 5.054          lint, fast simulation, code coverage, UVM
+#   Icarus Verilog 14.0     development build (pinned commit). SystemVerilog simulation.
+#                            IVL_UVM needs this build; the Ubuntu 12.0 package and the v13_0 tag do not.
+#   IVL_UVM                  /opt/ivl_uvm (AsFigo/ivl_uvm), a UVM subset for Icarus. `ivl-uvm` compiles against it.
+#   Verilator 5.054          lint, fast simulation, code coverage, Accellera UVM
 #   UVM for Verilator        /opt/uvm (UVM_HOME): chipsalliance/uvm-verilator, pinned commit, paired with Verilator 5.054
 #   GHDL 4.1.0               VHDL simulation
 #   Yosys 0.33 + SymbiYosys  synthesis / schematics, formal (z3, boolector)
@@ -12,15 +14,16 @@
 #   Python 3.12 venv         cocotb 2.1.0, cocotb-bus, cocotb-coverage 2.0, pyuvm 5.0.0, pytest, pyyaml
 #   make, g++, git, ccache
 #
-# Every input is pinned (base images by digest, apt packages by version from the Ubuntu snapshot archive, UVM by
-# commit, Python packages by version), so a rebuild of the same Dockerfile gives the same tools.
+# Every input is pinned (base images by digest, apt packages by version from the Ubuntu snapshot archive, Icarus,
+# IVL_UVM and the Verilator UVM kit by commit, Python packages by version), so a rebuild of the same Dockerfile
+# gives the same tools.
 #
-# Build:   docker build -t ghcr.io/engineerwaseem121-dot/eda-tools:1.0.1 container/
+# Build:   docker build -t ghcr.io/engineerwaseem121-dot/eda-tools:1.0.2 container/
 #          (or "10xEngineers EDA: Set Up Open-Source Toolchain" → Build, or  dvflow toolchain build)
-# Check:   docker run --rm ghcr.io/engineerwaseem121-dot/eda-tools:1.0.0 tenx-smoke
+# Check:   docker run --rm ghcr.io/engineerwaseem121-dot/eda-tools:1.0.2 tenx-smoke
 # Versions are recorded in /etc/tenx-eda-tools.json (read by the extension); licences in /usr/share/doc/tenx-eda-tools/.
 
-ARG IMAGE_VERSION=1.0.1
+ARG IMAGE_VERSION=1.0.2
 ARG UBUNTU_IMAGE=ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 ARG VERILATOR_VERSION=v5.054
 ARG VERILATOR_IMAGE=verilator/verilator:v5.054@sha256:da7845c38c2ab84133661a1b1e2d717d028fe0bc629cc06c77bb80571e610448
@@ -43,6 +46,23 @@ RUN git clone --depth 1 --branch ${VERILATOR_VERSION} https://github.com/verilat
 
 FROM verilator-${VERILATOR_FROM} AS verilator
 
+# ---------------------------------------------------------------- Icarus Verilog: development build
+# IVL_UVM is tested against current Icarus master. The v13_0 tag and Ubuntu's 12.0 package
+# are missing the SystemVerilog support it needs, so this stage builds a pinned commit.
+FROM ${UBUNTU_IMAGE} AS icarus
+ARG APT_SNAPSHOT
+ARG ICARUS_REPO=https://github.com/steveicarus/iverilog
+ARG ICARUS_COMMIT=c7a896b126125969ee08dab4814cdfc84644c7e1
+RUN (apt-get update --snapshot "${APT_SNAPSHOT}" || apt-get update) \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      git ca-certificates autoconf gperf bison flex make g++ zlib1g-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN git init -q /src/iverilog && cd /src/iverilog \
+ && git remote add origin "${ICARUS_REPO}" && git fetch -q --depth 1 origin "${ICARUS_COMMIT}" && git checkout -q FETCH_HEAD \
+ && sh autoconf.sh && ./configure --prefix=/usr/local \
+ && make -j"$(nproc)" && make install \
+ && iverilog -V && rm -rf /src/iverilog
+
 # ---------------------------------------------------------------- runtime image
 FROM ${UBUNTU_IMAGE}
 ARG IMAGE_VERSION
@@ -59,7 +79,6 @@ LABEL org.opencontainers.image.title="10xEngineers EDA tools" \
 
 RUN (apt-get update --snapshot "${APT_SNAPSHOT}" || apt-get update) \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      iverilog=12.0-2build2 \
       yosys=0.33-5build2 \
       ghdl=4.1.0+dfsg-0ubuntu2.1 \
       z3=4.8.12-3.1build1 \
@@ -75,11 +94,23 @@ RUN (apt-get update --snapshot "${APT_SNAPSHOT}" || apt-get update) \
 COPY --from=verilator /usr/local/share/verilator /usr/local/share/verilator
 COPY --from=verilator /usr/local/bin/verilator /usr/local/bin/verilator_bin /usr/local/bin/verilator_coverage /usr/local/bin/verilator_coverage_bin /usr/local/bin/verilator_gantt /usr/local/bin/verilator_profcfunc /usr/local/bin/
 
+# Icarus Verilog 14.0 (devel) at the pinned commit, under /usr/local
+COPY --from=icarus /usr/local /usr/local
+
 # UVM sources for Verilator, at the pinned commit
 RUN git init -q /opt/uvm && cd /opt/uvm \
  && git remote add origin "${UVM_REPO}" && git fetch -q --depth 1 origin "${UVM_COMMIT}" && git checkout -q FETCH_HEAD \
  && git log -1 --format='%h %cd' --date=short > /opt/uvm/.source-rev \
  && rm -rf /opt/uvm/.git && test -f /opt/uvm/src/uvm_pkg.sv
+
+# IVL_UVM: UVM subset for Icarus (AsFigo). Generated Accellera benches still use /opt/uvm on Verilator.
+ARG IVL_UVM_REPO=https://github.com/AsFigo/ivl_uvm
+ARG IVL_UVM_COMMIT=7519c13d5757042b65c0ea5c592b870ddcb690d1
+RUN git init -q /opt/ivl_uvm && cd /opt/ivl_uvm \
+ && git remote add origin "${IVL_UVM_REPO}" && git fetch -q --depth 1 origin "${IVL_UVM_COMMIT}" && git checkout -q FETCH_HEAD \
+ && git log -1 --format='%h %cd' --date=short > /opt/ivl_uvm/.source-rev \
+ && rm -rf /opt/ivl_uvm/.git && test -f /opt/ivl_uvm/ivl_uvm_src/ivl_uvm_pkg.sv \
+ && test -f /opt/ivl_uvm/scripts/ivl_uvm_cmds.f
 
 # SymbiYosys (formal front end), at the tag matching the Yosys release above
 RUN Y=$(yosys -V | sed -n 's/^Yosys \([0-9.]*\).*/\1/p') \
@@ -95,13 +126,15 @@ RUN python3 -m venv /opt/venv \
 
 ENV PATH=/opt/venv/bin:${PATH} \
     UVM_HOME=/opt/uvm \
+    IVL_UVM_HOME=/opt/ivl_uvm \
     CCACHE_DIR=/tmp/ccache \
     HOME=/tmp
 
 # smoke test (run by the extension before switching to an update, and by CI) + licence notices
 COPY smoke.sh /usr/local/bin/tenx-smoke
+COPY ivl-uvm /usr/local/bin/ivl-uvm
 COPY THIRD_PARTY_NOTICES.md image.json /usr/share/doc/tenx-eda-tools/
-RUN chmod 755 /usr/local/bin/tenx-smoke
+RUN chmod 755 /usr/local/bin/tenx-smoke /usr/local/bin/ivl-uvm
 
 # record versions for the extension's toolchain status view
 RUN IMAGE_VERSION="${IMAGE_VERSION}" python3 - <<'EOF'
@@ -114,6 +147,7 @@ tools = {
   "vvp": v("vvp -V 2>&1 | head -1"),
   "verilator": v("verilator --version"),
   "uvm": v("echo \"UVM (uvm-verilator) $(cat /opt/uvm/.source-rev 2>/dev/null)\""),
+  "ivl_uvm": v("echo \"IVL_UVM (AsFigo/ivl_uvm) $(cat /opt/ivl_uvm/.source-rev 2>/dev/null)\""),
   "ghdl": v("ghdl --version | head -1"),
   "yosys": v("yosys -V"),
   "sby": v("sby --help >/dev/null 2>&1 && echo \"SymbiYosys (yosys $(yosys -V | cut -d' ' -f2))\""),

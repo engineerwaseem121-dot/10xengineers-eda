@@ -27,6 +27,28 @@ endmodule
 EOF
 
 chk "icarus: compile + run"        sh -c 'iverilog -g2012 -o sim.vvp tb.sv counter.sv && vvp -n sim.vvp | grep -q SMOKE_OK'
+cat > smoke_uvm.sv <<'EOF'
+package tenx_ivl_smoke_pkg;
+  import ivl_uvm_pkg::*;
+  class tenx_smoke_test extends uvm_test;
+    `uvm_component_utils(tenx_smoke_test)
+    function new(string name = "tenx_smoke_test", uvm_component parent = null);
+      super.new(.name(name), .parent(parent));
+    endfunction : new
+  endclass : tenx_smoke_test
+endpackage : tenx_ivl_smoke_pkg
+module tenx_ivl_smoke;
+  import ivl_uvm_pkg::*;
+  import tenx_ivl_smoke_pkg::*;
+  initial run_test(.test_name("tenx_smoke_test"));
+  initial begin
+    #100;
+    `uvm_info("IVL_UVM", "IVL_UVM_SMOKE_OK", UVM_LOW)
+    #10 $finish;
+  end
+endmodule : tenx_ivl_smoke
+EOF
+chk "ivl_uvm: compile + run"      sh -c 'ivl-uvm -o ivl.vvp smoke_uvm.sv && vvp -n ivl.vvp | grep -q IVL_UVM_SMOKE_OK'
 chk "verilator: build + run"       sh -c 'verilator --binary --timing -Wno-fatal -Mdir vobj --top-module tb tb.sv counter.sv >/dev/null && ./vobj/Vtb | grep -q SMOKE_OK'
 chk "uvm: sources present"         test -f "${UVM_HOME:-/opt/uvm}/src/uvm_pkg.sv"
 chk "yosys: synthesis"             sh -c 'yosys -q -p "read_verilog -sv counter.sv; synth -top counter; stat" >/dev/null'
