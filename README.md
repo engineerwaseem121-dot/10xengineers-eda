@@ -27,7 +27,7 @@ Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-
 </tbody>
 </table>
 
-The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0. Icarus in the image is the 14.0 development build, with [IVL_UVM](https://github.com/AsFigo/ivl_uvm) at `/opt/ivl_uvm`. `ivl-uvm` compiles a file against that library. The generated `uvm/` environment is Accellera UVM and still runs on Verilator, Questa, or VCS.
+The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0.
 
 ### Testbenches
 
@@ -37,11 +37,37 @@ The image also includes Yosys, SymbiYosys, cocotb 2.1.0, pyuvm 5.0.0 and cocotb-
 </thead>
 <tbody>
 <tr><td>SystemVerilog</td><td><code>tb_sv/</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>VHDL designs</td></tr>
-<tr><td>UVM</td><td><code>uvm/</code></td><td></td><td>Yes</td><td>Yes</td><td>Yes</td><td></td></tr>
+<tr><td>UVM (Accellera, generated <code>uvm/</code>)</td><td><code>uvm/</code></td><td></td><td>Yes</td><td>Yes</td><td>Yes</td><td></td></tr>
+<tr><td>IVL_UVM (UVM subset for Icarus)</td><td>your own files, <code>ivl-uvm</code></td><td>Yes</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>cocotb</td><td><code>tb_cocotb/</code></td><td>Yes</td><td>Yes</td><td></td><td></td><td></td></tr>
 <tr><td>pyuvm</td><td><code>pyuvm/</code></td><td>Yes</td><td>Yes</td><td></td><td></td><td></td></tr>
 </tbody>
 </table>
+
+### Icarus Verilog and IVL_UVM
+
+The tools image builds **Icarus Verilog 14.0 (devel)** from [steveicarus/iverilog](https://github.com/steveicarus/iverilog) commit `c7a896b` (17 Dec 2026). [IVL_UVM](https://github.com/AsFigo/ivl_uvm) commit `7519c13` is installed at `/opt/ivl_uvm` (`IVL_UVM_HOME`). Ubuntu's Icarus 12 package and the Icarus 13.0 tag do not have the SystemVerilog support this library needs, so the image uses this development build.
+
+Open **Open Terminal in Container** and compile a testbench you wrote for IVL_UVM:
+
+```bash
+ivl-uvm -o sim.vvp my_test.sv
+vvp -n sim.vvp
+```
+
+`ivl-uvm` adds the command file, `-g2012`, the include path, `ivl_uvm_pkg.sv`, and `ivl_uvm_top.svh`. The same flags by hand:
+
+```bash
+iverilog -c "$IVL_UVM_HOME/scripts/ivl_uvm_cmds.f" -DVW_IVLOG_GO2UVM -DIVL_UVM -g2012 \
+  -I"$IVL_UVM_HOME/ivl_uvm_src" \
+  "$IVL_UVM_HOME/ivl_uvm_src/ivl_uvm_pkg.sv" \
+  my_test.sv \
+  "$IVL_UVM_HOME/ivl_uvm_src/ivl_uvm_top.svh"
+```
+
+IVL_UVM currently covers messages and verbosity (`+UVM_VERBOSITY`, `+UVM_TESTNAME`, `+UVM_TIMEOUT`), components and phases, the factory, sequences and sequencers, TLM analysis and pull ports, and `uvm_config_db`. Examples and the regression live in the image under `/opt/ivl_uvm`.
+
+**Generate Testbench → UVM** still writes an Accellera UVM environment in `uvm/`. Run that with `dvflow uvm --sim verilator` (or Questa or VCS). `ivl-uvm` is for IVL_UVM benches, and the generated `uvm/` tree stays on Verilator, Questa, or VCS.
 
 ### Waveform viewer
 
@@ -89,7 +115,7 @@ Every step is also a terminal command, for make and CI: `dvflow init`, `regress`
 | **Testbenches are generated for you** | A self-checking SV testbench, a full UVM environment and a cocotb testbench, all generated from your ports and sharing one test plan and reference model |
 | **It recognises your design** | It names the design type (adder, mux, FIFO, ALU, APB slave…) from your ports and code and explains why, at 96% accuracy on an outside benchmark |
 | **106-design library** | Gates through AXI, each with a spec and RTL proven against it. Start any project from one |
-| **No license, no installs** | Icarus, Verilator with UVM, Yosys, SymbiYosys and cocotb download as one Docker image on the first run. Questa and VCS are used when you have them |
+| **No license, no installs** | Icarus 14 with IVL_UVM, Verilator with Accellera UVM, Yosys, SymbiYosys and cocotb download as one Docker image on the first run. Questa and VCS are used when you have them |
 | **Evidence, not opinions** | A dashboard with pass rate, code and functional coverage and coverage holes, plus a test plan in YAML and Excel where every requirement is linked to the runs that prove it |
 | **Debug in minutes** | Failure triage, waveforms written only for failing tests, 11 protocol decoders, X-trace back to the RTL line, and FSM states |
 | **Sign-off and quality** | Lint, synthesis, equivalence checking, gate-level simulation, formal proof and mutation testing in one checklist |
@@ -212,6 +238,8 @@ The mutation report scores how many planted bugs the tests catch, and explains s
 | `sim/` | **Same folder as pyuvm** — `Makefile`, `run.sh`, `run.bat`, and `out/<simulator>/{build,waves,reports,coverage}`. UVM also has `run.do`, which Questa runs |
 
 Run it with **DV: Run Regression** (or `dvflow uvm --sim questa|vcs|verilator`). Because the driver, monitor and scoreboard share the one reference model, the UVM result matches the SV and cocotb results scenario for scenario.
+
+Icarus runs a separate UVM subset, [IVL_UVM](https://github.com/AsFigo/ivl_uvm), through `ivl-uvm` in the tools image. See [Icarus Verilog and IVL_UVM](#icarus-verilog-and-ivl_uvm). The generated files in this table stay on Verilator, Questa, or VCS.
 
 ### UVM tools, language support and more
 - **UVM tooling:** the architecture diagram, class graph, `config_db` cross-reference, UVM lint, and generators for extra sequence items and sequences.
