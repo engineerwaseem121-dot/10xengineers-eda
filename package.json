@@ -2,7 +2,7 @@
   "name": "10xengineer-eda",
   "displayName": "10x EDA: Verilog, SystemVerilog, UVM, SV_Tb, UVM_Tb, Waveform Analyzer, RTL, FSM viewer",
   "description": "Verilog, SystemVerilog (SV), UVM and RTL verification in VS Code: testbenches from RTL, waveforms and waves (VCD), cocotb, Icarus, Verilator, Questa, ModelSim and VCS, coverage, formal and sign-off.",
-  "version": "0.29.11",
+  "version": "0.29.12",
   "publisher": "WaseemAbbas",
   "repository": {
     "type": "git",

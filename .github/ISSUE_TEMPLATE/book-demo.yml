@@ -1,0 +1,48 @@
+name: Book a free demo
+description: Ask for a free live walkthrough of the 10x EDA extension
+title: "Demo request: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The extension is free. This opens a request for a live walkthrough on your block or a library design. Waseem Abbas replies on this issue, or by email, to schedule it.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      placeholder: Your name
+    validations:
+      required: true
+  - type: input
+    id: email
+    attributes:
+      label: Email
+      description: Used only to schedule the session.
+      placeholder: you@example.com
+    validations:
+      required: true
+  - type: input
+    id: team
+    attributes:
+      label: Team or company
+      placeholder: Optional
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to see?
+      description: Your RTL block, a library design, UVM, waveforms, coverage, or a first install.
+      placeholder: Walk through an AXI slave, from generate to the dashboard.
+    validations:
+      required: true
+  - type: input
+    id: simulator
+    attributes:
+      label: Simulator
+      description: Icarus, Verilator, Questa, VCS, or none yet.
+      placeholder: Verilator
+  - type: textarea
+    id: times
+    attributes:
+      label: Times that work
+      description: Include your timezone.
+      placeholder: Weekday mornings, PKT

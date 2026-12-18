@@ -2,9 +2,12 @@
 
 **The design-verification suite for VS Code.** Open one RTL file and get self-checking SystemVerilog, UVM and cocotb testbenches, regressions on Icarus, Verilator, Questa or VCS, a live dashboard, an Excel test plan, waveforms with protocol decoders, formal proof and sign-off. No simulator install and no license are needed for the open-source flow.
 
+**Book a free demo.** A live walkthrough of the extension, at no cost, on your block or a design from the library. [Email waseemabbas121a@gmail.com](mailto:waseemabbas121a@gmail.com?subject=Free%20demo%20of%2010x%20EDA&body=Hi%20Waseem%2C%0A%0AI%20would%20like%20a%20free%20demo%20of%20the%2010x%20EDA%20extension.%0A%0AName%3A%20%0ATeam%20or%20company%3A%20%0AWhat%20I%20want%20to%20see%3A%20%0ASimulator%20(Icarus%2C%20Verilator%2C%20Questa%2C%20VCS%2C%20or%20none%20yet)%3A%20%0ATimes%20that%20work%3A%20%0A) or [open a demo request](https://github.com/engineerwaseem121-dot/10xengineers-eda/issues/new?template=book-demo.yml).
+
 [![Marketplace](https://img.shields.io/visual-studio-marketplace/v/WaseemAbbas.10xengineer-eda?label=VS%20Code%20Marketplace&color=0e639c)](https://marketplace.visualstudio.com/items?itemName=WaseemAbbas.10xengineer-eda)
 [![Installs](https://img.shields.io/visual-studio-marketplace/i/WaseemAbbas.10xengineer-eda?color=0e639c)](https://marketplace.visualstudio.com/items?itemName=WaseemAbbas.10xengineer-eda)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.txt)
+[![Book a free demo](https://img.shields.io/badge/Book%20a%20free%20demo-email-0e639c)](mailto:waseemabbas121a@gmail.com?subject=Free%20demo%20of%2010x%20EDA)
 
 ![From one RTL file to a verified block](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/flow-diagram.png)
 
@@ -130,7 +133,7 @@ Every step is also a terminal command, for make and CI: `dvflow init`, `regress`
 | **3. Open your design** | Open the `.sv` file. Use the **DV Hub** (activity bar) or `Ctrl+Alt+U` → **Select DUT**, then **Generate Testbench** |
 | **4. Run** | `Ctrl+Alt+R` **Run Regression** → `Ctrl+Alt+D` **Open Dashboard**. The first run downloads the tools once (~1.2 GB, with progress in the Output panel) |
 
-New to it? The first-run wizard picks a start path (demo, new RTL, existing repo, or library). **Create Demo Project** opens a guided tour; **Help → Welcome → 10x EDA** walks through each step.
+New to it? The first-run wizard picks a start path (demo, new RTL, existing repo, or library). **Create Demo Project** opens a guided tour; **Help → Welcome → 10x EDA** walks through each step. For a live session with a person, [book a free demo](#book-a-free-demo).
 
 ![What happens when you press Run](https://raw.githubusercontent.com/engineerwaseem121-dot/10xengineers-eda/main/images/docker-first-run.png)
 
@@ -287,6 +290,21 @@ All commands are in the Command Palette (`Ctrl+Shift+P`) under **10x EDA**.
 | *reference model is not written yet* | Run **DV: Write Expected Behaviour**, or pick the template that matches the design |
 | A test fails | That is the testbench working: open the dashboard, where triage shows the output, expected vs actual and the time |
 
+## Book a free demo
+
+The extension is free under the MIT license. A demo is a live walkthrough of using it: select a DUT, generate the SystemVerilog, UVM and cocotb testbenches, run a regression, and read the dashboard and waveform. Bring your own RTL, or start from a design in the library. There is no charge.
+
+[Email waseemabbas121a@gmail.com](mailto:waseemabbas121a@gmail.com?subject=Free%20demo%20of%2010x%20EDA&body=Hi%20Waseem%2C%0A%0AI%20would%20like%20a%20free%20demo%20of%20the%2010x%20EDA%20extension.%0A%0AName%3A%20%0ATeam%20or%20company%3A%20%0AWhat%20I%20want%20to%20see%3A%20%0ASimulator%20(Icarus%2C%20Verilator%2C%20Questa%2C%20VCS%2C%20or%20none%20yet)%3A%20%0ATimes%20that%20work%3A%20%0A) and the message opens with the details already listed. Or [open a demo request on GitHub](https://github.com/engineerwaseem121-dot/10xengineers-eda/issues/new?template=book-demo.yml) if you would rather not send mail.
+
+Include:
+
+- your name and team
+- the block you want to walk through, or "library design"
+- the simulator you use (Icarus, Verilator, Questa, VCS, or none yet)
+- a time that works
+
+Waseem Abbas replies to schedule the session.
+
 ## Documentation
 
 - [Reference](docs/REFERENCE.md): every feature in detail
@@ -295,4 +313,4 @@ All commands are in the Command Palette (`Ctrl+Shift+P`) under **10x EDA**.
 - [Maintainers](docs/MAINTAINERS.md): releasing the extension and the tools image
 - [Changelog](CHANGELOG.md)
 
-Built by 10xEngineers. MIT license. Feedback and issues: [GitHub](https://github.com/engineerwaseem121-dot/10xengineers-eda/issues).
+Built by [Waseem Abbas](mailto:waseemabbas121a@gmail.com) at 10xEngineers. MIT license. Free demo: [waseemabbas121a@gmail.com](mailto:waseemabbas121a@gmail.com?subject=Free%20demo%20of%2010x%20EDA). Feedback and issues: [GitHub](https://github.com/engineerwaseem121-dot/10xengineers-eda/issues).
