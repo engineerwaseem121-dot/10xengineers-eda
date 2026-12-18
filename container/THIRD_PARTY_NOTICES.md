@@ -7,12 +7,12 @@ The image `ghcr.io/engineerwaseem121-dot/eda-tools` bundles the open-source prog
 - **The other components:** sources are at the repositories listed below.
 - **Written offer:** for the GPL components, the corresponding source for the exact versions in an image can also be requested from the publisher of that image.
 
-| Component | Version in image 1.0.2 | Licence | Source |
+| Component | Version in image 1.0.3 | Licence | Source |
 |---|---|---|---|
 | Ubuntu base | 24.04 (`ubuntu@sha256:562111b8…`) | Various (see `/usr/share/doc/*/copyright`) | https://ubuntu.com |
 | Icarus Verilog | 14.0 (devel), commit `c7a896b126125969ee08dab4814cdfc84644c7e1` | GPL-2.0-or-later | https://github.com/steveicarus/iverilog |
 | IVL_UVM | commit `7519c13d5757042b65c0ea5c592b870ddcb690d1` | Apache-2.0 | https://github.com/AsFigo/ivl_uvm |
-| Verilator | 5.054 (official `verilator/verilator:v5.054` image) | LGPL-3.0-only or Artistic-2.0 | https://github.com/verilator/verilator |
+| Verilator | 5.055 (devel), commit `ae4ea92ebe8eca4c33267f74a4dcd3b147e35624` | LGPL-3.0-only or Artistic-2.0 | https://github.com/verilator/verilator |
 | UVM for Verilator | chipsalliance/uvm-verilator `5d72b661` | Apache-2.0 | https://github.com/chipsalliance/uvm-verilator |
 | GHDL | 4.1.0 (Ubuntu `4.1.0+dfsg-0ubuntu2.1`) | GPL-2.0-or-later | https://github.com/ghdl/ghdl |
 | Yosys | 0.33 (Ubuntu `0.33-5build2`) | ISC | https://github.com/YosysHQ/yosys |

@@ -13,7 +13,7 @@
 
 ## What it supports
 
-Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.2`, or from your own installation. QuestaSim / ModelSim and Synopsys VCS use your installation and license (**DV: Configure Simulators**, **DV: Check Tools**). Windows uses Docker Desktop or Docker Engine in WSL. Linux uses Docker directly. The editor is VS Code.
+Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.3`, or from your own installation. QuestaSim / ModelSim and Synopsys VCS use your installation and license (**DV: Configure Simulators**, **DV: Check Tools**). Windows uses Docker Desktop or Docker Engine in WSL. Linux uses Docker directly. The editor is VS Code.
 
 ### Simulators
 
@@ -23,7 +23,7 @@ Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-
 </thead>
 <tbody>
 <tr><td>Icarus Verilog 14.0 (devel)</td><td>SystemVerilog, cocotb, pyuvm, and IVL_UVM (a UVM subset, via <code>ivl-uvm</code>)</td><td>Functional bins from the scenarios the run executed</td></tr>
-<tr><td>Verilator 5.054</td><td>SystemVerilog, UVM, cocotb, pyuvm</td><td>Code coverage (line, branch, toggle). UVM covergroups from Verilator 5.036 up</td></tr>
+<tr><td>Verilator 5.055 (devel)</td><td>SystemVerilog, UVM, cocotb, pyuvm</td><td>Code coverage (line, branch, toggle). UVM covergroups from Verilator 5.036 up. This build also has <code>inside</code> on associative and wildcard arrays, <code>iff</code> on covergroup bins, and string/array conversion</td></tr>
 <tr><td>QuestaSim / ModelSim</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
 <tr><td>Synopsys VCS</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
 <tr><td>GHDL</td><td>VHDL</td><td>VHDL asserts, VCD and GHW waveforms</td></tr>
@@ -72,6 +72,14 @@ IVL_UVM currently covers messages and verbosity (`+UVM_VERBOSITY`, `+UVM_TESTNAM
 
 **Generate Testbench → UVM** still writes an Accellera UVM environment in `uvm/`. Run that with `dvflow uvm --sim verilator` (or Questa or VCS). `ivl-uvm` is for IVL_UVM benches, and the generated `uvm/` tree stays on Verilator, Questa, or VCS.
 
+### Verilator
+
+The tools image builds **Verilator 5.055 (devel)** from [verilator/verilator](https://github.com/verilator/verilator) commit `ae4ea92` (18 Dec 2026). The newest tagged release is still 5.054 (1 Nov 2026). That release is already what image 1.0.2 shipped. The extra SystemVerilog is only on this development build, so 1.0.3 compiles that commit instead of the 5.054 image.
+
+The smoke test compiles and runs two of those additions: `inside` on an associative array and a wildcard array, and a covergroup bin gated with `iff`. The same build also accepts string and array conversion, parameters that are dynamic arrays, queues, or associative arrays, wildcard randomization, and `$coverage_control`.
+
+The Accellera UVM kit is unchanged: [chipsalliance/uvm-verilator](https://github.com/chipsalliance/uvm-verilator) `5d72b661` (UVM 1800.2-2020.3.2) at `/opt/uvm`. A Verilator already installed on the machine is still used first. Generated UVM covergroups need Verilator 5.036 or newer. The language listed above needs this 5.055 development build, or a later release that includes it.
+
 ### Waveform viewer
 
 The viewer opens <code>.vcd</code> inside VS Code. <code>.fst</code> and <code>.lxt</code> open through the GTKWave converters.
@@ -118,7 +126,7 @@ Every step is also a terminal command, for make and CI: `dvflow init`, `regress`
 | **Testbenches are generated for you** | A self-checking SV testbench, a full UVM environment and a cocotb testbench, all generated from your ports and sharing one test plan and reference model |
 | **It recognises your design** | It names the design type (adder, mux, FIFO, ALU, APB slave…) from your ports and code and explains why, at 96% accuracy on an outside benchmark |
 | **106-design library** | Gates through AXI, each with a spec and RTL proven against it. Start any project from one |
-| **No license, no installs** | Icarus 14 with IVL_UVM, Verilator with Accellera UVM, Yosys, SymbiYosys and cocotb download as one Docker image on the first run. Questa and VCS are used when you have them |
+| **No license, no installs** | Icarus 14 with IVL_UVM, Verilator 5.055 with Accellera UVM, Yosys, SymbiYosys and cocotb download as one Docker image on the first run. Questa and VCS are used when you have them |
 | **Evidence, not opinions** | A dashboard with pass rate, code and functional coverage and coverage holes, plus a test plan in YAML and Excel where every requirement is linked to the runs that prove it |
 | **Debug in minutes** | Failure triage, waveforms written only for failing tests, 11 protocol decoders, X-trace back to the RTL line, and FSM states |
 | **Sign-off and quality** | Lint, synthesis, equivalence checking, gate-level simulation, formal proof and mutation testing in one checklist |

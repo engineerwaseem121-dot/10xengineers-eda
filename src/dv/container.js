@@ -30,7 +30,7 @@ const SPEC = (() => {
   for (const f of [process.env.DVFLOW_IMAGE_SPEC, path.join(__dirname, '..', '..', 'container', 'image.json')]) {
     try { if (f) return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* next */ }
   }
-  return { repository: 'ghcr.io/engineerwaseem121-dot/eda-tools', version: '1.0.2', compat: '1' };
+  return { repository: 'ghcr.io/engineerwaseem121-dot/eda-tools', version: '1.0.3', compat: '1' };
 })();
 const DEFAULT_IMAGE = `${SPEC.repository}:${SPEC.version}`;
 const LEGACY_IMAGE = '10xengineers/eda-tools:1';          // locally built image of extension versions before 0.16

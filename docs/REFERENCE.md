@@ -200,7 +200,7 @@ From a terminal or CI, every step has a command; see [dvflow command line](#dvfl
 ## Feature guide (new in 0.7 – 0.10)
 
 ### Open-source toolchain in Docker
-One pinned image, `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.2`: **Icarus Verilog 14.0 (devel) with IVL_UVM, Verilator 5.054 with Accellera UVM, Yosys, SymbiYosys (Z3, Boolector), GHDL, Python with cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0, make**. Exact versions are in [container/image.json](../container/image.json); licences in [container/THIRD_PARTY_NOTICES.md](../container/THIRD_PARTY_NOTICES.md). A local venv uses the same three Python packages: `pip install -r container/local-requirements.txt`. Do not install cocotb-coverage 1.2.0; it downgrades cocotb to 1.9.2.
+One pinned image, `ghcr.io/engineerwaseem121-dot/eda-tools:1.0.3`: **Icarus Verilog 14.0 (devel) with IVL_UVM, Verilator 5.055 (devel) with Accellera UVM, Yosys, SymbiYosys (Z3, Boolector), GHDL, Python with cocotb 2.1.0, pyuvm 5.0.0 and cocotb-coverage 2.0, make**. Exact versions are in [container/image.json](../container/image.json); licences in [container/THIRD_PARTY_NOTICES.md](../container/THIRD_PARTY_NOTICES.md). A local venv uses the same three Python packages: `pip install -r container/local-requirements.txt`. Do not install cocotb-coverage 1.2.0; it downgrades cocotb to 1.9.2.
 
 Icarus is built from `steveicarus/iverilog` commit `c7a896b` (17 Dec 2026). [IVL_UVM](https://github.com/AsFigo/ivl_uvm) commit `7519c13` is at `/opt/ivl_uvm` (`IVL_UVM_HOME`). `ivl-uvm -o sim.vvp tb.sv` adds the include path and the package. It is a subset (messages, components, phases, factory, sequences, TLM, `uvm_config_db`), not the generated Accellera environment. That environment still runs on Verilator, Questa, or VCS.
 

@@ -6,8 +6,10 @@
 #   Icarus Verilog 14.0     development build (pinned commit). SystemVerilog simulation.
 #                            IVL_UVM needs this build; the Ubuntu 12.0 package and the v13_0 tag do not.
 #   IVL_UVM                  /opt/ivl_uvm (AsFigo/ivl_uvm), a UVM subset for Icarus. `ivl-uvm` compiles against it.
-#   Verilator 5.054          lint, fast simulation, code coverage, Accellera UVM
-#   UVM for Verilator        /opt/uvm (UVM_HOME): chipsalliance/uvm-verilator, pinned commit, paired with Verilator 5.054
+#   Verilator 5.055 (devel)  lint, fast simulation, code coverage, Accellera UVM.
+#                            Built from a pinned commit. The newest tagged release is still 5.054;
+#                            this development build is what adds the extra SystemVerilog.
+#   UVM for Verilator        /opt/uvm (UVM_HOME): chipsalliance/uvm-verilator, pinned commit (UVM 1800.2-2020.3.2)
 #   GHDL 4.1.0               VHDL simulation
 #   Yosys 0.33 + SymbiYosys  synthesis / schematics, formal (z3, boolector)
 #   gtkwave CLI tools        fst2vcd / vcd2fst (the waveform viewer is in the extension)
@@ -18,16 +20,17 @@
 # IVL_UVM and the Verilator UVM kit by commit, Python packages by version), so a rebuild of the same Dockerfile
 # gives the same tools.
 #
-# Build:   docker build -t ghcr.io/engineerwaseem121-dot/eda-tools:1.0.2 container/
+# Build:   docker build -t ghcr.io/engineerwaseem121-dot/eda-tools:1.0.3 container/
 #          (or "10xEngineers EDA: Set Up Open-Source Toolchain" → Build, or  dvflow toolchain build)
 # Check:   docker run --rm ghcr.io/engineerwaseem121-dot/eda-tools:1.0.2 tenx-smoke
 # Versions are recorded in /etc/tenx-eda-tools.json (read by the extension); licences in /usr/share/doc/tenx-eda-tools/.
 
-ARG IMAGE_VERSION=1.0.2
+ARG IMAGE_VERSION=1.0.3
 ARG UBUNTU_IMAGE=ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 ARG VERILATOR_VERSION=v5.054
 ARG VERILATOR_IMAGE=verilator/verilator:v5.054@sha256:da7845c38c2ab84133661a1b1e2d717d028fe0bc629cc06c77bb80571e610448
-ARG VERILATOR_FROM=prebuilt
+ARG VERILATOR_COMMIT=ae4ea92ebe8eca4c33267f74a4dcd3b147e35624
+ARG VERILATOR_FROM=source
 # apt packages come from the Ubuntu snapshot archive of this date, so the pinned versions stay installable
 ARG APT_SNAPSHOT=20261126T000000Z
 
@@ -36,13 +39,16 @@ FROM ${VERILATOR_IMAGE} AS verilator-prebuilt
 
 # ---------------------------------------------------------------- Verilator: from source (same /usr/local layout)
 FROM ${UBUNTU_IMAGE} AS verilator-source
-ARG VERILATOR_VERSION
+ARG VERILATOR_COMMIT=ae4ea92ebe8eca4c33267f74a4dcd3b147e35624
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       git ca-certificates autoconf flex bison help2man perl python3 make g++ libfl-dev zlib1g-dev ccache \
  && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch ${VERILATOR_VERSION} https://github.com/verilator/verilator /src/verilator \
- && cd /src/verilator && autoconf && ./configure --prefix=/usr/local \
- && make -j"$(nproc)" && make install && rm -rf /src/verilator
+RUN git init -q /src/verilator && cd /src/verilator \
+ && git remote add origin https://github.com/verilator/verilator \
+ && git fetch -q --depth 1 origin "${VERILATOR_COMMIT}" && git checkout -q FETCH_HEAD \
+ && autoconf && ./configure --prefix=/usr/local \
+ && make -j"$(nproc)" && make install \
+ && verilator --version && rm -rf /src/verilator
 
 FROM verilator-${VERILATOR_FROM} AS verilator
 
@@ -67,7 +73,7 @@ RUN git init -q /src/iverilog && cd /src/iverilog \
 FROM ${UBUNTU_IMAGE}
 ARG IMAGE_VERSION
 ARG APT_SNAPSHOT
-# UVM kit maintained for Verilator (CHIPS Alliance), pinned to the commit tested with Verilator 5.054
+# UVM kit maintained for Verilator (CHIPS Alliance). Same commit as image 1.0.2 (UVM 1800.2-2020.3.2).
 ARG UVM_REPO=https://github.com/chipsalliance/uvm-verilator
 ARG UVM_COMMIT=5d72b6618acfddece7f09382a032ccbc05862fdc
 LABEL org.opencontainers.image.title="10xEngineers EDA tools" \

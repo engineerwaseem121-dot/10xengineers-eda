@@ -6,7 +6,7 @@ The extension can run the open-source tools from a container image, so you don't
 |---|---|
 | Icarus Verilog 14.0 (devel) | Simple (lightweight) testbenches. Development build, pinned commit |
 | IVL_UVM | UVM subset for Icarus (`/opt/ivl_uvm`, command `ivl-uvm`). Not a replacement for the generated Accellera UVM bench |
-| Verilator | Lint, fast simulation, code coverage, UVM |
+| Verilator 5.055 (devel) | Lint, fast simulation, code coverage, UVM. Pinned commit; newer SystemVerilog than the 5.054 release |
 | Accellera UVM library | UVM testbenches on Verilator (`/opt/uvm`) |
 | GHDL | VHDL simulation |
 | Yosys + SymbiYosys (z3, boolector) | Schematics, formal verification |

@@ -1,13 +1,13 @@
 {
   "repository": "ghcr.io/engineerwaseem121-dot/eda-tools",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "compat": "1",
   "note": "The extension uses <repository>:<version> by default and only switches to newer tags with the same major version (compat) after they pass the image's smoke test. Bump 'version' (and the Dockerfile ARG IMAGE_VERSION) for every published image; bump the major version when the image layout changes incompatibly.",
   "tools": {
     "ubuntu": "24.04 (ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b)",
     "iverilog": "14.0 (devel) steveicarus/iverilog c7a896b126125969ee08dab4814cdfc84644c7e1 (2026-12-17). Built from source: IVL_UVM needs this development build, not Ubuntu 12.0 or the v13_0 tag.",
     "ivl_uvm": "AsFigo/ivl_uvm 7519c13d5757042b65c0ea5c592b870ddcb690d1 (2026-12-11) at /opt/ivl_uvm. UVM subset for Icarus. Compile with ivl-uvm. Accellera UVM stays on Verilator via /opt/uvm.",
-    "verilator": "v5.054 (verilator/verilator@sha256:da7845c38c2ab84133661a1b1e2d717d028fe0bc629cc06c77bb80571e610448)",
+    "verilator": "5.055 (devel) verilator/verilator ae4ea92ebe8eca4c33267f74a4dcd3b147e35624 (2026-12-18). Built from source. The newest tagged release is v5.054 (2026-11-01); this development build adds inside on associative and wildcard arrays, iff on covergroup bins and crosses, string/array conversion, dynamic-array parameters, wildcard randomization, and $coverage_control.",
     "uvm": "chipsalliance/uvm-verilator 5d72b6618acfddece7f09382a032ccbc05862fdc (UVM 1800.2-2020.3.x kit for Verilator)",
     "ghdl": "4.1.0+dfsg-0ubuntu2.1",
     "yosys": "0.33-5build2",

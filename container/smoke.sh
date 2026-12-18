@@ -50,6 +50,31 @@ endmodule : tenx_ivl_smoke
 EOF
 chk "ivl_uvm: compile + run"      sh -c 'ivl-uvm -o ivl.vvp smoke_uvm.sv && vvp -n ivl.vvp | grep -q IVL_UVM_SMOKE_OK'
 chk "verilator: build + run"       sh -c 'verilator --binary --timing -Wno-fatal -Mdir vobj --top-module tb tb.sv counter.sv >/dev/null && ./vobj/Vtb | grep -q SMOKE_OK'
+chk "verilator: version 5.055"     sh -c 'verilator --version | grep -q "5.055"'
+cat > smoke_vlt55.sv <<'EOF'
+module tenx_vlt55;
+  int aa[string];
+  int wild[*];
+  int value;
+  bit enable;
+  covergroup cg;
+    cp: coverpoint value iff (enable) { bins one = {1}; }
+  endgroup
+  cg cov = new;
+  initial begin
+    aa["a"] = 7;
+    if (!(7 inside {aa})) begin $display("VLT55_BAD inside"); $finish; end
+    wild[9] = 8;
+    if (!(8 inside {wild})) begin $display("VLT55_BAD wild"); $finish; end
+    enable = 1;
+    value = 1;
+    cov.sample();
+    $display("VLT55_OK");
+    $finish;
+  end
+endmodule
+EOF
+chk "verilator: inside and covergroup iff" sh -c 'verilator --binary --timing -Wno-fatal -Mdir v55 --top-module tenx_vlt55 smoke_vlt55.sv >/dev/null && ./v55/Vtenx_vlt55 | grep -q VLT55_OK'
 chk "uvm: sources present"         test -f "${UVM_HOME:-/opt/uvm}/src/uvm_pkg.sv"
 chk "yosys: synthesis"             sh -c 'yosys -q -p "read_verilog -sv counter.sv; synth -top counter; stat" >/dev/null'
 chk "symbiyosys: available"        sh -c 'sby --help >/dev/null'

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.13
+- **Toolchain image 1.0.3.** Verilator is the 5.055 development build (`verilator/verilator` `ae4ea92`, 18 Dec 2026). The newest tagged release is still 5.054 (1 Nov 2026). This build adds `inside` on associative and wildcard arrays, `iff` on covergroup bins and crosses, string and array conversion, dynamic-array parameters, wildcard randomization, and `$coverage_control`.
+- **The UVM kit is unchanged.** chipsalliance/uvm-verilator `5d72b661` (UVM 1800.2-2020.3.2) stays at `/opt/uvm`.
+
 ## 0.29.12
 - **Free demo.** The README offers a free live walkthrough of the extension. Email waseemabbas121a@gmail.com, or open a demo request on GitHub.
 
