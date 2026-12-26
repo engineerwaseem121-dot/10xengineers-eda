@@ -37,10 +37,15 @@ function evalExpr(expr, params) {
 
 function rangeInfo(range, params) {
   if (!range) return { width: 1, range: '' };
-  const m = /\[\s*([^:\]]+)\s*:\s*([^\]]+)\]/.exec(range);
-  if (!m) return { width: null, range };
-  const a = evalExpr(m[1], params), b = evalExpr(m[2], params);
-  return { width: a != null && b != null ? Math.abs(a - b) + 1 : null, range: range.trim() };
+  const dims = [...String(range).matchAll(/\[\s*([^:\]]+)\s*:\s*([^\]]+)\]/g)];
+  if (!dims.length) return { width: null, range };
+  let width = 1;
+  for (const m of dims) {
+    const a = evalExpr(m[1], params), b = evalExpr(m[2], params);
+    if (a == null || b == null) return { width: null, range: range.trim() };
+    width *= Math.abs(a - b) + 1;
+  }
+  return { width, range: range.trim() };
 }
 
 const DECL_RE = /^\s*(input|output|inout|ref)?\s*(wire|reg|logic|bit|var|tri|integer|int|byte|shortint|longint)?\s*(wire|reg|logic|bit)?\s*(signed|unsigned)?\s*((?:\[[^\]]*\]\s*)*)([A-Za-z_]\w*)\s*((?:\[[^\]]*\]\s*)*)(?:=.*)?$/s;
@@ -104,7 +109,11 @@ function parseModules(text) {
             continue;
           }
           const d = DECL_RE.exec(it);
-          if (!d) continue;
+          if (!d) {
+            const nm = (it.match(/([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*$/) || [])[1] || it;
+            ports.push({ dir: 'unparsed', type: '', name: nm, width: null, range: '', text: it });
+            continue;
+          }
           const explicitDir = !!d[1];
           const dir = d[1] || last.dir;
           const type = d[2] || d[3] || (explicitDir ? 'logic' : last.type);
@@ -132,13 +141,14 @@ function parseModules(text) {
 }
 
 function classify(ports) {
-  const isClk = p => p.dir === 'input' && (p.width === 1 || p.width == null) && /^(clk|clock|aclk|pclk|hclk|sclk|i_clk|clk_i|.*_clk|clk_.*)$/i.test(p.name);
+  const isClk = p => p.dir === 'input' && (p.width === 1 || p.width == null) && /^(clk|clock|aclk|pclk|hclk|sclk|i_clk|clk_i|wr_clk|rd_clk|clk_wr|clk_rd|.*_clk|clk_.*)$/i.test(p.name);
   const isRst = p => p.dir === 'input' && (p.width === 1 || p.width == null) && /(rst|reset|clr)/i.test(p.name);
   const clk = ports.find(isClk) || null;
   const rst = ports.find(isRst) || null;
   const activeLow = rst ? /(_n|n|_b|_l|_ni|_nb)$/i.test(rst.name) && !/^(rst|reset|clr)$/i.test(rst.name) : true;
-  const data = ports.filter(p => p !== clk && p !== rst && p.dir !== 'interface');
-  return { clk, rst, activeLow, inputs: data.filter(p => p.dir === 'input'), outputs: data.filter(p => p.dir === 'output' || p.dir === 'inout'), unsupported: ports.filter(p => p.dir === 'interface') };
+  const data = ports.filter(p => p !== clk && p !== rst && p.dir !== 'interface' && p.dir !== 'unparsed');
+  const clocks = ports.filter(isClk);
+  return { clk, clocks, rst, activeLow, inputs: data.filter(p => p.dir === 'input'), outputs: data.filter(p => p.dir === 'output' || p.dir === 'inout'), unsupported: ports.filter(p => p.dir === 'interface' || p.dir === 'unparsed') };
 }
 
-module.exports = { parseModules, classify, evalExpr };
+module.exports = { parseModules, classify, evalExpr, rangeInfo };

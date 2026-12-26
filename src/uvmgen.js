@@ -41,9 +41,12 @@ function generate(opts) {
   const files = {};
   const period = opts.clkPeriod || 10;
   const C = opts.custom || {};
+  const protoAgents = opts.agents || [];
 
   let clk = 'clk', rst = 'rst_n', activeLow = true, inputs, outputs, dutName = null, params = [];
   if (opts.dut) {
+    const blocked = (opts.dut.ports || []).filter(p => p.dir === 'unparsed' || p.dir === 'interface');
+    if (blocked.length) throw new Error(`Cannot read ${blocked.length} port(s) on '${opts.dut.name}': ${blocked.map(p => p.text || `${p.type} ${p.name}`).join('; ')}. Install slang so struct, package and interface ports can be read.`);
     const c = classify(opts.dut.ports);
     dutName = opts.dut.name;
     params = opts.dut.params || [];
@@ -71,7 +74,8 @@ function generate(opts) {
 
   /* ---------------- interface */
   files[`${n}_if.sv`] = BT(`// ${n} interface${dutName ? ' — generated from DUT ' + dutName : ''}
-interface ${n}_if (input logic ${clk}, input logic ${rst});
+interface ${n}_if (input logic ${clk});
+  logic ${rst};
 ${all.map(p => `  ${pad(decl(p), 22)}${p.name};${p.dir !== 'input' ? '   // DUT output' : ''}`).join('\n')}
 
   // driver clocking block: drives DUT inputs, samples DUT outputs
@@ -122,7 +126,8 @@ endclass
   // stimulus (DUT inputs)
 ${inputs.map(p => `  rand ${pad(decl(p).replace(/^logic/, 'bit'), 20)}${p.name};`).join('\n') || '  // (no DUT inputs)'}
   // response (DUT outputs, filled by the monitor)
-${outputs.map(p => `  ${pad(decl(p).replace(/^logic/, 'bit'), 25)}${p.name};`).join('\n') || '  // (no DUT outputs)'}
+${outputs.map(p => `  ${pad(decl(p), 25)}${p.name};`).join('\n') || '  // (no DUT outputs)'}
+  bit apply_reset;
   rand int unsigned delay;
 
   constraint c_delay { delay inside {[0:3]}; }
@@ -256,9 +261,18 @@ ${C.seqs ? '\n' + C.seqs : ''}`);
       end
       seq_item_port.get_next_item(req);
       §uvm_info(get_type_name(), {"drive: ", req.convert2string()}, UVM_HIGH)
-      drive_item(req);
+      if (req.apply_reset) apply_reset();
+      else drive_item(req);
       seq_item_port.item_done();
     end
+  endtask
+
+  virtual task apply_reset();
+    drive_idle();
+    vif.${rst} <= ${rstActive};
+    repeat (cfg.reset_cycles) @(posedge vif.${clk});
+    vif.${rst} <= ${rstIdle};
+    @(vif.drv_cb);
   endtask
 
   virtual task drive_idle();
@@ -281,6 +295,7 @@ endclass
   virtual ${n}_if vif;
   uvm_analysis_port #(${n}_seq_item) ap;
   int unsigned n_items;
+  bit was_reset;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -296,7 +311,16 @@ endclass
   virtual task run_phase(uvm_phase phase);
     forever begin
       @(vif.mon_cb);
-      if (${monReset}) continue;
+      if (${monReset}) begin
+        if (!was_reset) begin
+          ${n}_seq_item rst_it = ${n}_seq_item::type_id::create("rst_it");
+          rst_it.apply_reset = 1;
+          ap.write(rst_it);
+          was_reset = 1;
+        end
+        continue;
+      end
+      was_reset = 0;
 ${hasHandshake ? `      if (!(vif.mon_cb.${validSig} && vif.mon_cb.${readySig})) continue;   // sample on handshake` : '      // samples every clock; add a qualifier (valid/enable) here if the DUT has one'}
       begin
         ${n}_seq_item it = ${n}_seq_item::type_id::create("it");
@@ -366,7 +390,7 @@ class ${n}_scoreboard extends uvm_scoreboard;
   uvm_analysis_imp #(${n}_seq_item, ${n}_scoreboard) imp;
   ${n}_seq_item expected_q[$];
   int unsigned n_match, n_mismatch, n_seen;
-  bit          model_enabled = ${C.predict ? 1 : 0};   // set to 1 once predict() is implemented
+  bit          model_enabled = ${(C.predict && C.predict !== 'queue') || C.queueWrite ? 1 : 0};   // 0 until predict() or the queue checker is filled in
 ${C.modelDecls || ''}
 
   function new(string name, uvm_component parent);
@@ -378,24 +402,30 @@ ${C.modelDecls || ''}
   virtual function ${n}_seq_item predict(${n}_seq_item obs);
     ${n}_seq_item exp = ${n}_seq_item::type_id::create("exp");
     exp.copy(obs);
-${C.predict ? '    begin\n' + C.predict + '\n    end' : '    // TODO: exp.<output> = f(obs.<inputs>);'}
+${C.predict && C.predict !== 'queue' ? '    begin\n' + C.predict + '\n    end' : C.queueWrite ? '    // queue checker runs in write()' : '    // TODO: exp.<output> = f(obs.<inputs>);'}
     return exp;
   endfunction
 
   virtual function void write(${n}_seq_item t);
     ${n}_seq_item exp;
-    n_seen++;
+    if (t.apply_reset) begin
+${C.modelDecls ? '      model_reset();\n' : ''}      return;
+    end
+${C.queueWrite ? C.queueWrite : `    n_seen++;
     if (!model_enabled) return;
     exp = predict(t);
-${outputs.length ? `    if (${outputs.map(p => `exp.${p.name} !== t.${p.name}`).join(' || ')}) begin
+${outputs.length ? `    if (${outputs.map(p => `$isunknown(t.${p.name}) || exp.${p.name} !== t.${p.name}`).join(' || ')}) begin
       n_mismatch++;
       §uvm_error("SB_MISMATCH", $sformatf("expected: %s\\n  actual: %s", exp.convert2string(), t.convert2string()))
-    end else n_match++;` : '    n_match++;'}
+    end else n_match++;` : '    n_match++;'}`}
   endfunction
 
   virtual function void report_phase(uvm_phase phase);
     §uvm_info(get_type_name(), $sformatf("seen=%0d match=%0d mismatch=%0d%s", n_seen, n_match, n_mismatch,
               model_enabled ? "" : "  (reference model disabled — implement predict())"), UVM_LOW)
+    if (!model_enabled) §uvm_error(get_type_name(), "reference model is not implemented; this run is NOT CHECKED")
+    else if (n_match + n_mismatch == 0) §uvm_error(get_type_name(), "scoreboard made no comparisons; this run is NOT CHECKED")
+${C.queueEnd || ''}
   endfunction
 endclass
 `);
@@ -434,7 +464,7 @@ endclass
   files[`${n}_env.sv`] = BT(`class ${n}_env extends uvm_env;
   §uvm_component_utils(${n}_env)
   ${n}_agent      agt;
-${f.scoreboard ? `  ${n}_scoreboard sb;\n` : ''}
+${protoAgents.map(a => `  ${n}_${a.id}_agent ${a.id}_agt;`).join('\n')}${protoAgents.length ? '\n' : ''}${f.scoreboard ? `  ${n}_scoreboard sb;\n` : ''}
   function new(string name, uvm_component parent);
     super.new(name, parent);
   endfunction
@@ -442,7 +472,7 @@ ${f.scoreboard ? `  ${n}_scoreboard sb;\n` : ''}
   virtual function void build_phase(uvm_phase phase);
     super.build_phase(phase);
     agt = ${n}_agent::type_id::create("agt", this);
-${f.scoreboard ? `    sb  = ${n}_scoreboard::type_id::create("sb", this);\n` : ''}  endfunction
+${protoAgents.map(a => `    ${a.id}_agt = ${n}_${a.id}_agent::type_id::create("${a.id}_agt", this);\n    ${a.id}_agt.is_active = $test$plusargs("ACTIVE_PROTO") ? UVM_ACTIVE : UVM_PASSIVE;`).join('\n')}${protoAgents.length ? '\n' : ''}${f.scoreboard ? `    sb  = ${n}_scoreboard::type_id::create("sb", this);\n` : ''}  endfunction
 
   virtual function void connect_phase(uvm_phase phase);
 ${f.scoreboard ? `    agt.mon.ap.connect(sb.imp);\n` : ''}  endfunction
@@ -466,6 +496,7 @@ class ${n}_base_test extends uvm_test;
     if (!uvm_config_db#(virtual ${n}_if)::get(this, "", "vif", cfg.vif)) §uvm_fatal("NOVIF", "virtual ${n}_if not set by tb_top")
     if ($test$plusargs("PASSIVE")) cfg.is_active = UVM_PASSIVE;   // +PASSIVE on the vsim command line
     uvm_config_db#(${n}_cfg)::set(this, "env.agt*", "cfg", cfg);
+    uvm_config_db#(virtual ${n}_if)::set(this, "env.*", "vif", cfg.vif);
     env = ${n}_env::type_id::create("env", this);
   endfunction
 
@@ -496,6 +527,8 @@ class ${n}_base_test extends uvm_test;
       §uvm_info("RESULT", "\\n*** TEST PASSED ***", UVM_NONE)
     else
       §uvm_info("RESULT", "\\n*** TEST FAILED ***", UVM_NONE)
+${f.scoreboard ? `    if (env.sb != null && env.sb.n_match + env.sb.n_mismatch == 0)
+      §uvm_error("RESULT", "NOT CHECKED: the scoreboard made no comparisons")` : ''}
   endfunction
 endclass
 
@@ -540,7 +573,7 @@ ${C.tests || ''}`);
   §include "${n}_driver.sv"
   §include "${n}_monitor.sv"
 ${f.coverage ? `  §include "${n}_coverage.sv"\n` : ''}  §include "${n}_agent.sv"
-${f.scoreboard ? `  §include "${n}_scoreboard.sv"\n` : ''}  §include "${n}_env.sv"
+${protoAgents.map(a => `  §include "${n}_${a.id}_agent.sv"`).join('\n')}${protoAgents.length ? '\n' : ''}${f.scoreboard ? `  §include "${n}_scoreboard.sv"\n` : ''}  §include "${n}_env.sv"
   §include "${n}_tests.sv"
 endpackage
 `);
@@ -560,7 +593,7 @@ ${hasHandshake ? `  // add protocol properties here, e.g. valid must stay high u
   /* ---------------- tb_top */
   const dutConn = opts.dut ? opts.dut.ports.filter(p => p.dir !== 'interface').map(p => {
     if (p.name === clk) return `.${p.name}(${clk})`;
-    if (p.name === rst) return `.${p.name}(${rst})`;
+    if (p.name === rst) return `.${p.name}(${n}_vif.${rst})`;
     return `.${p.name}(${n}_vif.${p.name})`;
   }) : [];
   files['tb_top.sv'] = BT(`§timescale 1ns/1ps
@@ -572,20 +605,20 @@ module tb_top;
   localparam time CLK_PERIOD = ${period}ns;
 
   logic ${clk} = 1'b0;
-  logic ${rst} = ${rstActive};
   always #(CLK_PERIOD/2) ${clk} = ~${clk};
 
-  initial begin
-    repeat (5) @(posedge ${clk});
-    ${rst} <= ${rstIdle};
-  end
+  ${n}_if ${n}_vif (.${clk}(${clk}));
 
-  ${n}_if ${n}_vif (.${clk}(${clk}), .${rst}(${rst}));
+  initial begin
+    ${n}_vif.${rst} = ${rstActive};
+    repeat (5) @(posedge ${clk});
+    ${n}_vif.${rst} = ${rstIdle};
+  end
 
 ${dutName ? `  ${dutName}${params.length ? ' #(\n' + params.map(p => `    .${p.name}(${p.value})`).join(',\n') + '\n  )' : ''} u_dut (\n    ${dutConn.join(',\n    ')}\n  );` : `  // TODO: instantiate your DUT here and connect it to ${n}_vif\n  assign ${n}_vif.ready = 1'b1;   // stand-alone responder`}
 
 ${f.assertions && dutName ? `  // SVA checks on the DUT boundary (works for combinational DUTs without a clock too)
-  ${n}_assertions u_${n}_assertions (.${clk}(${clk}), .${rst}(${rst})${all.map(p => `, .${p.name}(${n}_vif.${p.name})`).join('')});
+  ${n}_assertions u_${n}_assertions (.${clk}(${clk}), .${rst}(${n}_vif.${rst})${all.map(p => `, .${p.name}(${n}_vif.${p.name})`).join('')});
 
 ` : ''}  // The interface's signals as plain wires, so they appear in waves.vcd on every simulator
   // (Questa, VCS and Xcelium do not write SystemVerilog interface contents to a VCD; Verilator does).
@@ -621,7 +654,7 @@ endmodule
     at('components', `${n}_pkg.sv`),
     ...(f.assertions && dutName ? [at('components', `${n}_assertions.sv`)] : []),
     'tb_top.sv'
-  ], flat ? ['.'] : ['.', 'components', 'sequences', 'tests']);
+  ], flat ? ['.'] : ['.', 'components', 'sequences', 'tests', 'agents']);
 
   /* ---------------- Questa scripts */
   if (f.questa) {

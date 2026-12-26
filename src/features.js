@@ -388,7 +388,10 @@ function register(context, h) {
       if (!mods.length) { vscode.window.showErrorMessage('No module found in ' + path.basename(dutFile)); return; }
       dut = mods.length === 1 ? mods[0] : (await vscode.window.showQuickPick(mods.map(m => ({ label: m.name, description: `${m.ports.length} ports`, m })), { placeHolder: 'Which module is the DUT?', ignoreFocusOut: true }) || {}).m;
       if (!dut) return;
+      try { const sp = require('./slangparse').parseFile(dutFile, dut.name); if (sp && sp.ports && sp.ports.length && !sp.error) dut = sp; } catch (e) { /* regex parser remains */ }
       if (!dut.ports.length) { vscode.window.showErrorMessage(`Module ${dut.name} has no ports that 10x EDA could parse.`); return; }
+      const blocked = dut.ports.filter(p => p.dir === 'unparsed' || p.dir === 'interface');
+      if (blocked.length) { vscode.window.showErrorMessage(`Cannot read ${blocked.length} port(s) on '${dut.name}': ${blocked.map(p => p.text || `${p.type} ${p.name}`).join('; ')}. Install slang so struct, package and interface ports can be read.`); return; }
     }
 
     // 2) name

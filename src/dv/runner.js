@@ -21,6 +21,24 @@ const ENGINE_VERSION = '0.5.1';
 const mkdir = d => fs.mkdirSync(d, { recursive: true });
 const rel = (from, to) => path.relative(from, to).replace(/\\/g, '/');
 const nowId = () => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+function jobCount(o, container) {
+  const n = Number((o && o.parallel) || process.env.DVFLOW_JOBS);
+  if (n > 0) return n;
+  if (container) return 1;
+  return Math.max(1, Math.min(4, require('os').cpus().length || 1));
+}
+async function mapPool(items, n, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(n, items.length || 1)) }, worker));
+  return out;
+}
 
 function loadConfig(root) {
   const f = path.join(root, 'dvflow.json');
@@ -65,15 +83,26 @@ function plannedFiles(root, cfg, opts) {
     for (const [rel, text] of Object.entries(flist.outKeeps())) add(`${dir}/sim/${rel}`, text);
     add(`${dir}/README.md`, `# SystemVerilog testbench: ${cfg.dut.top}\n\nSelf-checking testbench. RTL is listed in \`design/design.f\`. This folder's files are listed in \`tb.f\`.\n\nBuild output is \`sim/out/<simulator>/\` (\`build\`, \`waves\`, \`reports\`, \`coverage\`).\n\n\`\`\`\ncd tb_sv/sim\nmake\nmake SIM=verilator\nmake run\n\`\`\`\n`);
   }
+  if (svOnly && model && model.decl) {
+    add('reg_model.sv', `// Register model from dvflow.json behavior.registers. The SV testbench uses this model.\n// A generated UVM register model (RAL) is not written yet; the SV bench is the checked flow for bus register blocks.\n${model.decl}\n`);
+  }
   if ((mode === 'uvm' || mode === 'both' || mode === 'all') && !svOnly) {
     const uvmgen = require('../uvmgen');
     const uvmRoot = L.DIRS.uvm;
     const C = tb.uvmCustom(cfg, model);
+    const ma = require('./multiagent').generate(cfg.dut.top, dut.ports);
     const r = uvmgen.generate({ name: cfg.dut.top, dut: Object.assign({}, dut.mod, { ports: dut.ports, params: Object.entries(cfg.dut.params).map(([k, v]) => ({ name: k, value: String(v) })) }), active: true,
-      features: { coverage: cfg.options.functional_coverage, scoreboard: true, assertions: cfg.options.assertions, questa: true },
+      features: { coverage: cfg.options.functional_coverage, scoreboard: true, assertions: true, questa: true },
       rtlFiles: cfg.dut.files.map(f => rel(path.join(root, uvmRoot), path.join(root, f))),
-      custom: { seqs: C.seqs, tests: C.tests, predict: C.predict, modelDecls: C.modelDecls, closure: C.closure } });
+      agents: ma.agents,
+      custom: { seqs: C.seqs, tests: C.tests, predict: C.predict, modelDecls: C.modelDecls, closure: C.closure, queueWrite: C.queueWrite, queueEnd: C.queueEnd, planBins: C.planBins } });
     for (const [f, c] of Object.entries(r.files)) add(uvmRoot + '/' + f, c, { uvm: true });
+    for (const [f, c] of Object.entries(ma.files)) add(uvmRoot + '/' + f, c, { uvm: true });
+    const ralFile = cfg.ral || cfg.registers_file || (cfg.behavior && cfg.behavior.registers_file);
+    if (ralFile && fs.existsSync(path.resolve(root, ralFile))) {
+      const ral = require('./ralgen').generate(path.resolve(root, ralFile));
+      for (const [f, c] of Object.entries(ral.files)) add(uvmRoot + '/ral/' + f, c, { uvm: true });
+    }
   }
   add('Makefile', tb.makefile(cfg));
   const w = tb.wrappers(opts.runtime);
@@ -84,7 +113,7 @@ function plannedFiles(root, cfg, opts) {
   if (model) add('testplan/testplan.yaml', plan.mergePlan(fs.existsSync(tpPath) ? read(tpPath) : null, cfg, model));
   // vendored engine so make / CI work without the extension
   if (opts.engineSrc) {
-    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/funccov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'dv/flist.js', 'dv/exprtemplates.js', 'dv/expr.js', 'dv/identify.js', 'dv/library.js', 'dv/bustemplate.js', 'hdlparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
+    const list = ['dv/cli.js', 'dv/runner.js', 'dv/tbgen.js', 'dv/templates.js', 'dv/sim.js', 'dv/testplan.js', 'dv/report.js', 'dv/planxlsx.js', 'dv/formal.js', 'dv/uvmrun.js', 'dv/qcov.js', 'dv/container.js', 'dv/vcov.js', 'dv/funccov.js', 'dv/mutate.js', 'dv/external.js', 'dv/cocotbgen.js', 'dv/cocotbrun.js', 'dv/pyuvmgen.js', 'dv/pyuvmrun.js', 'dv/tools.js', 'dv/synth.js', 'dv/formalgen.js', 'dv/signoff.js', 'dv/demo.js', 'dv/seeds.js', 'dv/layout.js', 'dv/flist.js', 'dv/exprtemplates.js', 'dv/expr.js', 'dv/identify.js', 'dv/library.js', 'dv/bustemplate.js', 'dv/byot.js', 'dv/farm.js', 'dv/covmerge.js', 'dv/ralgen.js', 'dv/multiagent.js', 'dv/bisect.js', 'dv/hole.js', 'dv/uvmcache.js', 'hdlparse.js', 'slangparse.js', 'fsm.js', 'uvmgen.js', 'vplan.js', 'coverage.js', 'xlsx.js'];
     for (const f of list) {
       const src = path.join(opts.engineSrc, f);
       if (fs.existsSync(src)) add('.dvflow/' + (f.startsWith('dv/') ? 'engine/' + f.slice(3) : f), read(src), { engine: true });
@@ -180,7 +209,7 @@ function parseSimLog(text) {
   const r = { result: null, errors: 0, checks: 0, reason: '', mismatches: [], missing: [], timeout: null, scenarios: {}, bins: {}, asserts: [], license: false, licenseLines: [], firstError: null, funcov: null };
   lines.forEach((l, i) => {
     let m;
-    if ((m = /DVFLOW_RESULT (PASS|FAIL) errors=(\d+) checks=(\d+)(?: reason=(\S+))?/.exec(l))) { r.result = m[1]; r.errors = +m[2]; r.checks = +m[3]; r.reason = m[4] || ''; }
+    if ((m = /DVFLOW_RESULT (PASS|FAIL|NOT CHECKED) errors=(\d+) checks=(\d+)(?: reason=(\S+))?/.exec(l))) { r.result = m[1]; r.errors = +m[2]; r.checks = +m[3]; r.reason = m[4] || ''; }
     else if ((m = /DVFLOW_MISMATCH t=(\d+)\S* test=(\S+) seed=(-?\d+) scenario=(\S+) signal=(\S+) expected=(\S+) actual=(\S+) reason=(.*?) inputs: ?(.*)$/.exec(l))) r.mismatches.push({ line: i + 1, time: +m[1], test: m[2], seed: +m[3], scenario: m[4], signal: m[5], expected: m[6], actual: m[7], reason: m[8].trim(), inputs: m[9].trim() });
     else if ((m = /DVFLOW_MISSING t=(\d+) .*?scenario=(\S+) expected_transactions=(\d+) received=(\d+) missing=(\d+) first_missing_data=(\S+)/.exec(l))) r.missing.push({ line: i + 1, time: +m[1], scenario: m[2], expected: +m[3], received: +m[4], missing: +m[5], data: m[6] });
     else if ((m = /DVFLOW_TIMEOUT t=(\d+) .*?scenario=(\S+)/.exec(l))) r.timeout = { line: i + 1, time: +m[1], scenario: m[2] };
@@ -215,6 +244,8 @@ function statusOf(run, build) {
   if (run.parsed.license) return 'LICENSE';
   if (run.procError) return 'ERROR';
   const p = run.parsed;
+  if (p.result === 'NOT CHECKED' || (p.checks === 0 && p.result)) return 'NOT CHECKED';
+  if (p.result === 'PASS' && p.checks === 0) return 'NOT CHECKED';
   if (p.result === 'PASS' && run.code === 0) return 'PASS';
   if (p.result === 'FAIL') return p.timeout ? 'TIMEOUT' : 'FAIL';
   if (p.result === 'PASS' && run.code !== 0) return 'FAIL';           // explicit pass but abnormal exit: trust the evidence of failure
@@ -374,6 +405,7 @@ async function regress(root, o) {
   const waves = wavesMode === 'all';
   const caps = det.caps || adapter.caps('');
   const yes = f => /^yes/.test(String(caps[f] || ''));
+  const runnable = f => /^(yes|unvalidated|experimental)/.test(String(caps[f] || ''));
   const mode = covMode(o.cov, cfg.options.code_coverage ? 'both' : 'functional');
   const covReq = mode === 'both' || mode === 'code';
   const cov = covReq && yes('code_coverage');
@@ -411,7 +443,7 @@ async function regress(root, o) {
     const b = { config: c.name, params: Object.assign({}, cfg.dut.params, c.params), dir: bdir, failed: false, errors: [], commands: [], failStage: null };
     builds[c.name] = b;
     if (!det.available) { b.failed = true; b.blocked = true; b.failStage = 'installation'; b.errors = [{ message: det.reason }]; continue; }
-    if (vhdl ? !yes('vhdl') : !yes('lightweight')) { b.failed = true; b.blocked = true; b.failStage = 'unsupported'; b.errors = [{ message: `${vhdl ? 'VHDL' : 'SystemVerilog testbenches'} not supported by ${adapter.label}` }]; continue; }
+    if (vhdl ? !runnable('vhdl') : !runnable('lightweight')) { b.failed = true; b.blocked = true; b.failStage = 'unsupported'; b.errors = [{ message: `${vhdl ? 'VHDL' : 'SystemVerilog testbenches'} not supported by ${adapter.label}` }]; continue; }
     let model;
     try {
       const stage = f => {   // sources saved with a UTF-8 BOM break some simulators: compile a stripped copy
@@ -474,15 +506,22 @@ async function regress(root, o) {
   const jobs = [];
   if (o.jobs && o.jobs.length) o.jobs.forEach(j => { if (builds[j.config]) jobs.push({ config: j.config, test: alias(j.test), seed: Number(j.seed) }); });
   else if (!o.buildOnly) for (const c of configs) for (const t of suiteTests) for (const s of seeds) jobs.push({ config: c.name, test: t, seed: s });
-  for (const j of jobs) {
+  const nJobs = jobCount(o, det.container);
+  const farm = require('./farm');
+  const farmId = farm.farmOf(o);
+  if (farmId !== 'local' && !farm.available(farmId)) throw Object.assign(new Error(`${farmId} is not available on this machine. Use --farm local, or load the farm environment.`), { exitCode: 2 });
+  if (nJobs > 1) log(`[regress] ${jobs.length} job(s), ${nJobs} at a time`);
+  if (farmId !== 'local') log(`[regress] farm ${farmId}`);
+  const jobRuns = await mapPool(jobs, farmId === 'local' ? nJobs : Math.max(nJobs, 8), async j => {
     const b = builds[j.config];
     const rdir = path.join(runDir, 'tests', j.config, j.test, String(j.seed));
     mkdir(rdir);
     const plusargs = [`+TEST=${j.test}`, `+SEED=${j.seed}`, ...(o.scenario ? [`+SCENARIO=${o.scenario}`] : []), ...(waves ? ['+WAVES'] : []), ...(o.iterations ? [`+ITERATIONS=${o.iterations}`] : [])];
     const r = { config: j.config, test: j.test, seed: j.seed, params: b.params, dir: rel(runDir, rdir), waves, status: 'NOT RUN', time: 0, parsed: parseSimLog(''), command: '' };
-    if (token && token.isCancellationRequested) { r.status = 'CANCELLED'; runs.push(r); continue; }
-    if (b.failed) { r.status = b.blocked ? 'BLOCKED' : b.license ? 'LICENSE' : 'ERROR'; r.stage = b.license ? 'license' : b.failStage; r.reason = b.blocked ? (b.errors[0] || {}).message : b.license ? 'license checkout failed' : 'build failed'; runs.push(r); continue; }
+    if (token && token.isCancellationRequested) { r.status = 'CANCELLED'; return r; }
+    if (b.failed) { r.status = b.blocked ? 'BLOCKED' : b.license ? 'LICENSE' : 'ERROR'; r.stage = b.license ? 'license' : b.failStage; r.reason = b.blocked ? (b.errors[0] || {}).message : b.license ? 'license checkout failed' : 'build failed'; return r; }
     const cmd = adapter.run({ root, container: !!det.container, buildDir: b.dir, runDir: rdir, plusargs, t: det.tools, cov, test: j.test, waves, vhdl, vhdlStd: cfg.vhdl_std || '08', stopTime: cfg.options.stop_time });
+    if (farmId !== 'local') { const w = farm.wrap(farmId, cmd.cmd, cmd.args, path.join(rdir, 'sim.log'), { queue: o.queue }); cmd.cmd = w.cmd; cmd.args = w.args; }
     r.command = sim.redact(cmdLine(cmd), simId);
     if (det.container) cmd.container = true;
     const res = await runProc(cmd, path.join(rdir, 'sim.log'), (o.timeoutS || 300) * 1000, token, env, simId);
@@ -501,8 +540,9 @@ async function regress(root, o) {
     }
     if (fs.existsSync(path.join(rdir, 'cov.ucdb'))) r.ucdb = rel(runDir, path.join(rdir, 'cov.ucdb'));
     log(`[${r.status.padEnd(10)}] ${j.config}/${j.test} seed=${j.seed} (${r.time}s)${r.wavesOnFailure ? '  [waves.vcd written for this failure]' : ''}${r.parsed.mismatches[0] ? `  first mismatch: ${r.parsed.mismatches[0].signal} exp=${r.parsed.mismatches[0].expected} act=${r.parsed.mismatches[0].actual} @${r.parsed.mismatches[0].time}ns` : ''}${r.parsed.missing[0] ? `  missing ${r.parsed.missing[0].missing} transaction(s)` : ''}${r.status === 'LICENSE' ? '  ' + (r.parsed.licenseLines || [])[0] : ''}`);
-    runs.push(r);
-  }
+    return r;
+  });
+  jobRuns.forEach(r => runs.push(r));
   // failure folders
   for (const r of runs) {
     if (r.status === 'PASS' || r.status === 'CANCELLED' || r.status === 'NOT RUN') continue;
@@ -526,7 +566,8 @@ async function regress(root, o) {
     r.classification = cls;
     r.failureDir = rel(runDir, fdir);
     const first = r.parsed.mismatches[0] || r.parsed.missing[0] || null;
-    r.signature = `${cls.kind}:${first ? (first.signal || 'txn') + ':' + first.scenario : (b.errors[0] ? (b.errors[0].message || '').slice(0, 60) : r.status)}`;
+    const rawSig = `${cls.kind}:${first ? (first.signal || 'txn') + ':' + first.scenario : (b.errors[0] ? (b.errors[0].message || '').slice(0, 80) : r.status)}`;
+    r.signature = rawSig.replace(/0x[0-9a-f]+/gi, '0x*').replace(/\b\d+\b/g, 'N').replace(/seed[=:]?\s*\d+/gi, 'seed=*');
     r.firstError = sim.redact(cls.kind === 'license' ? `license checkout failed: ${((b.licenseLines || r.parsed.licenseLines || [])[0] || '').slice(0, 160)}` : first ? (first.signal ? `${first.signal} expected ${first.expected} got ${first.actual} @${first.time}ns (${first.scenario})` : `${first.missing} missing transaction(s) in ${first.scenario}`) : (b.failed ? (b.errors[0] ? `${b.errors[0].file ? b.errors[0].file + ':' + b.errors[0].line + ' ' : ''}${b.errors[0].message}` : 'build failed') : (r.parsed.timeout ? 'timeout' : r.reason || r.status)), simId);
     r.nextAction = nextAction(cls, { simId, b, r, runId, rerunArgs });
     fs.writeFileSync(path.join(fdir, 'triage.md'), sim.redact(triage({ r, cls, build: b, root, failDir: fdir, cfg, model: b.model || {}, runId, simLabel: adapter.label, simVersion: det.version || '', rev, rerunCli: (sim.IS_WIN ? '.\\dvflow.cmd ' : './dvflow.sh ') + rerunArgs + ' --waves 1' }), simId));
@@ -582,7 +623,7 @@ async function regress(root, o) {
   log(`   dashboard:       ${result.paths.report}`);
   log(`   test plan:       ${result.paths.testplanYaml}${xlsxPath ? '\n   test plan Excel: ' + xlsxPath : ''}`);
   if (result.paths.failures) runs.filter(r => r.failureDir).slice(0, 10).forEach(r => log(`   failure:         ${path.join(runDir, r.failureDir)}  (${r.firstError})`));
-  result.exitCode = result.totals.runs && result.totals.pass === result.totals.runs ? 0 : (result.runs.some(x => ['FAIL', 'TIMEOUT'].includes(x.status)) ? 1 : 2);
+  result.exitCode = result.totals.runs && result.totals.pass === result.totals.runs ? 0 : (result.runs.some(x => ['FAIL', 'TIMEOUT', 'NOT CHECKED'].includes(x.status)) ? 1 : 2);
   if (o.buildOnly) result.exitCode = Object.values(builds).some(b => b.failed) ? 2 : 0;
   if (o.bug) {
     // bug-injection demo: success means the checker caught the injected bug
@@ -737,7 +778,7 @@ function assemble(root, cfg, meta, runs, builds, model) {
       lost: bins.filter(b => b.state !== 'hit' && (prev.bins || []).some(x => x.id === b.id && x.state === 'hit')).map(b => b.id)
     };
   }
-  const totals = { runs: runs.length, pass: runs.filter(r => r.status === 'PASS').length, fail: runs.filter(r => r.status === 'FAIL').length, timeout: runs.filter(r => r.status === 'TIMEOUT').length, error: runs.filter(r => r.status === 'ERROR').length, incomplete: runs.filter(r => r.status === 'INCOMPLETE').length, blocked: runs.filter(r => r.status === 'BLOCKED').length, license: runs.filter(r => r.status === 'LICENSE').length, cancelled: runs.filter(r => r.status === 'CANCELLED').length };
+  const totals = { runs: runs.length, pass: runs.filter(r => r.status === 'PASS').length, fail: runs.filter(r => r.status === 'FAIL').length, timeout: runs.filter(r => r.status === 'TIMEOUT').length, error: runs.filter(r => r.status === 'ERROR').length, incomplete: runs.filter(r => r.status === 'INCOMPLETE').length, blocked: runs.filter(r => r.status === 'BLOCKED').length, license: runs.filter(r => r.status === 'LICENSE').length, cancelled: runs.filter(r => r.status === 'CANCELLED').length, notChecked: runs.filter(r => r.status === 'NOT CHECKED').length };
   const slim = runs.map(r => ({ config: r.config, test: r.test, seed: r.seed, params: r.params, status: r.status, stage: r.stage || null, nextAction: r.nextAction || null, time: r.time, code: r.code, dir: r.dir, command: r.command, errors: r.parsed.errors, checks: r.parsed.checks, firstError: r.firstError || null, classification: r.classification || null, failureDir: r.failureDir || null, signature: r.signature || null, ucdb: r.ucdb || null, waves: r.waves, scenarios: r.parsed.scenarios, bins: r.parsed.bins }));
   return { meta, totals, runs: slim, builds: Object.values(builds).map(b => ({ config: b.config, params: b.params, failed: b.failed, blocked: !!b.blocked, errors: b.errors, commands: b.commands, log: rel(path.join(root, 'runs', meta.runId), path.join(b.dir, 'build.log')) })), coverage: { functional: { pct: meta.coverage && meta.coverage.functional === false ? null : (types[0] && types[0].state === 'reported' ? types[0].pct : fpct) }, types }, bins, scenarios: scen, requirements: reqs, signatures: Object.values(sigs), comparison, waivers };
 }
@@ -788,4 +829,4 @@ function clean(root) {
   for (const d of ['runs']) { const p = path.join(root, d); if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true }); }
 }
 
-module.exports = { wavesModeOf, covMode, pythonFlowCovDefault, functionalRow, covergroupRow, codeRow, loadConfig, plannedFiles, writeFiles, regress, rerun, retry, clean, nextAction, scrubDir, parseSimLog, classify, statusOf, junit, nowId, runProc, assemble };
+module.exports = { wavesModeOf, covMode, pythonFlowCovDefault, functionalRow, covergroupRow, codeRow, loadConfig, plannedFiles, writeFiles, regress, rerun, retry, clean, nextAction, scrubDir, parseSimLog, classify, statusOf, junit, nowId, runProc, assemble, jobCount, mapPool };

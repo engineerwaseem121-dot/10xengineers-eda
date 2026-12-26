@@ -65,7 +65,9 @@ async function run(root, o) {
 
   R.seconds = Math.round((Date.now() - t0) / 100) / 10;
   const vs = Object.values(R.results).map(r => r.verdict);
-  R.verdict = vs.includes('fail') ? 'fail' : vs.includes('warn') ? 'warn' : vs.length && vs.every(v => v === 'skipped') ? 'skipped' : 'pass';
+  const skipped = Object.entries(R.results).filter(([, v]) => v.verdict === 'skipped');
+  R.skipped = skipped.map(([k, v]) => `${k} skipped${v.message ? ' (' + v.message + ')' : ''}`);
+  R.verdict = vs.includes('fail') ? 'fail' : vs.includes('warn') ? 'warn' : vs.length && vs.every(v => v === 'skipped') ? 'skipped' : skipped.length ? 'partial' : 'pass';
   fs.writeFileSync(path.join(dir, 'signoff.json'), JSON.stringify(R, null, 2));
   fs.writeFileSync(path.join(dir, 'signoff.html'), html(R, root, dir));
   R.dir = dir; R.report = path.join(dir, 'signoff.html');
@@ -111,7 +113,7 @@ async function formalStep(root, cfg, dir, log) {
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function html(R, root, dir) {
   const toRoot = rel(dir, root);
-  const V = { pass: ['pass', 'Pass'], warn: ['warn', 'Review'], fail: ['fail', 'Fail'], skipped: ['mute', 'Skipped'] };
+  const V = { pass: ['pass', 'Pass'], warn: ['warn', 'Review'], fail: ['fail', 'Fail'], skipped: ['mute', 'Skipped'], partial: ['warn', 'Ready, except'] };
   const pill = v => `<span class="pill t-${(V[v] || V.skipped)[0]}">${(V[v] || V.skipped)[1]}</span>`;
   const a = (href, label) => `<a href="${esc(href)}">${esc(label)}</a>`;
   const src = f => (R.files.find(x => path.basename(x) === path.basename(f)) || f);
@@ -152,7 +154,7 @@ table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}th,td{te
 .head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}.verdict{font-size:18px;font-weight:700;padding:6px 16px;border-radius:8px}
 .checklist{display:flex;gap:10px;flex-wrap:wrap}.checklist span{display:flex;gap:6px;align-items:center}
 </style></head><body><main>
-<div class="head"><div><h1>Sign-off — ${esc(R.dut)}</h1><div class="muted">${esc(R.id)} · template ${esc(R.template)} · ${esc(R.files.join(', '))} · ${R.seconds}s</div></div><span class="verdict pill t-${vv[0]}">${R.verdict === 'pass' ? 'Ready' : vv[1]}</span></div>
+<div class="head"><div><h1>Sign-off — ${esc(R.dut)}</h1><div class="muted">${esc(R.id)} · template ${esc(R.template)} · ${esc(R.files.join(', '))} · ${R.seconds}s</div></div><span class="verdict pill t-${vv[0]}">${R.verdict === 'pass' ? 'Ready' : R.verdict === 'partial' ? 'Ready, except: ' + esc((R.skipped || []).join('; ')) : vv[1]}</span></div>
 <div class="checklist">${Object.entries(R.results).map(([k, v]) => `<span>${pill(v.verdict)} ${esc({ lint: 'Lint', synth: 'Synthesis', lec: 'Equivalence', gls: 'Gate-level sim', formal: 'Formal' }[k])}</span>`).join('')}</div>
 ${sec.join('\n')}
 </main></body></html>`;

@@ -25,7 +25,7 @@ const cp = require('child_process');
 // heavy = UVM: each C++ job of a UVM build can take 1–2 GB, and WSL/Docker on a laptop often has ~8 GB in total
 const vjobs = heavy => String(Number(process.env.DVFLOW_VERILATOR_JOBS) > 0 ? Number(process.env.DVFLOW_VERILATOR_JOBS) : Math.min(heavy ? 2 : 4, Math.max(1, Math.floor(require('os').cpus().length / 2))));
 const vobj = (root, dir, container) => {
-  if (container && /s/.test(path.resolve(dir))) return { ctr: true, dir: '/tmp/tenx-obj/' + require('crypto').createHash('sha1').update(path.resolve(dir)).digest('hex').slice(0, 12) };
+  if (container && /\s/.test(path.resolve(dir))) return { ctr: true, dir: '/tmp/tenx-obj/' + require('crypto').createHash('sha1').update(path.resolve(dir)).digest('hex').slice(0, 12) };
   return { ctr: false, dir: relRoot(root, path.join(dir, 'obj_dir')) };
 };
 const relRoot = (root, p) => { const r = path.relative(root, p); return r && !r.startsWith('..') && !path.isAbsolute(r) ? r.split(path.sep).join('/') : p; };
@@ -63,7 +63,7 @@ const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function redact(text, simId) {
   if (!text) return text;
   let t = String(text);
-  for (const sim of [simId, 'questa', 'vcs', 'verilator', 'ghdl', 'icarus'].filter(Boolean)) for (const s of licenseSecrets(sim)) t = t.replace(new RegExp(esc(s), 'gi'), '<license-redacted>');
+  for (const sim of [simId, 'questa', 'vcs', 'xcelium', 'verilator', 'ghdl', 'icarus'].filter(Boolean)) for (const s of licenseSecrets(sim)) t = t.replace(new RegExp(esc(s), 'gi'), '<license-redacted>');
   t = t.replace(/\b\d{2,5}@[A-Za-z0-9_.-]+/g, '<license-redacted>');                                    // port@host
   t = t.replace(/[A-Za-z]:[\\/][^\s'"()]*?(licen[cs]e|\.lic\b|\.dat\b)[^\s'"()]*/gi, '<license-redacted>'); // windows license paths
   t = t.replace(/\/[^\s'"()]*?(licen[cs]e|\.lic\b)[^\s'"()]*/gi, '<license-redacted>');                    // unix license paths
@@ -253,7 +253,21 @@ const VCS = {
   }
 };
 
-const ADAPTERS = { questa: QUESTA, verilator: VERILATOR, icarus: ICARUS, ghdl: GHDL, vcs: VCS };
+const XCELIUM = {
+  id: 'xcelium', label: 'Cadence Xcelium', envBin: 'XCELIUM_BIN', languages: ['sv', 'vhdl'],
+  tools: ['xrun'], optionalTools: ['imc'],
+  defaultDirs: () => (process.env.XCELIUM_HOME ? [path.join(process.env.XCELIUM_HOME, 'bin'), path.join(process.env.XCELIUM_HOME, 'tools', 'bin')] : []),
+  version: t => firstLine(run(t.xrun, ['-version']).out),
+  caps: () => ({ lightweight: 'unvalidated', vhdl: 'unvalidated', uvm: 'unvalidated', code_coverage: 'unvalidated', functional_coverage: 'unvalidated', simulator_covergroups: 'unvalidated', assertions: 'unvalidated', waveforms: 'unvalidated' }),
+  build(ctx) { const cov = ctx.cov ? ['-coverage', 'all'] : []; return [{ stage: 'compile', cmd: ctx.t.xrun, args: ['-elaborate', '-sv', '-timescale', '1ns/1ps', ...cov, ...(ctx.assertions ? ['+define+DVFLOW_SVA'] : []), '-top', ctx.tbTop, '-f', ctx.fileList, '-xmlibdirname', path.join(ctx.outDir, 'xcelium.d')], cwd: ctx.root }]; },
+  run(ctx) { return { stage: 'simulate', cmd: ctx.t.xrun, args: ['-R', '-xmlibdirname', path.join(ctx.buildDir, 'xcelium.d'), ...ctx.plusargs], cwd: ctx.runDir }; },
+  smoke(dir) {
+    fs.writeFileSync(path.join(dir, 'doctor.sv'), 'module dvflow_doctor; initial begin $display("DVFLOW_DOCTOR_OK"); $finish; end endmodule\n');
+    return [{ stage: 'simulate', args: t => [t.xrun, ['-sv', path.join(dir, 'doctor.sv')]], expect: /DVFLOW_DOCTOR_OK/ }];
+  }
+};
+
+const ADAPTERS = { questa: QUESTA, verilator: VERILATOR, icarus: ICARUS, ghdl: GHDL, vcs: VCS, xcelium: XCELIUM };
 
 /* ------------------------------------------------------------------ log diagnosis (license vs compile vs test) */
 const LICENSE_RE = /licen[cs]e|checkout|FLEXlm|lmgrd|Invalid host|Cannot connect to license server|no such feature|feature .* (not|has) .*expired|qhsimvl|msimhdlsim|SNPSLMD/i;

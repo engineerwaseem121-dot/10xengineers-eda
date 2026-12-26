@@ -611,12 +611,13 @@ const b = document.createElement('button'); b.textContent = 'Open in browser'; b
       fs.mkdirSync(dir, { recursive: true });
       fs.copyFileSync(path.join(context.extensionUri.fsPath, 'examples', 'demo', 'adder.sv'), path.join(dir, 'adder.sv'));
       const r = require('./demo').init(dir, 'adder.sv', { top: 'adder4', mode: 'all', engineSrc, runtime: process.execPath });
+      try { require('./demo').writePrebuilt(dir); } catch (e) { out.appendLine('[demo] prebuilt dashboard: ' + e.message); }
       fs.writeFileSync(path.join(dir, DEMO_MARK), JSON.stringify({ created: new Date().toISOString(), dut: 'adder.sv' }, null, 2));
       await context.globalState.update('tenxDebug.demo.last', path.resolve(dir));   // "Open the demo project" finds it again later
       out.appendLine(`[demo] ${dir}: ${r.files.length} files generated (template ${r.cfg.template})`);
     } catch (e) { vscode.window.showErrorMessage('Could not create the demo: ' + e.message); return; }
     const open = (vscode.workspace.workspaceFolders || []).some(f => path.resolve(f.uri.fsPath).toLowerCase() === path.resolve(dir).toLowerCase());
-    if (open) openTour(dir);
+    if (open) { openDashboard(dir); openTour(dir); }
     else { await context.globalState.update('tenxDebug.demo.openTourFor', path.resolve(dir)); vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir), { forceNewWindow: false }); }
   }
 
@@ -723,6 +724,7 @@ const b = document.createElement('button'); b.textContent = 'Open in browser'; b
         context.globalState.update('tenxDebug.demo.openTourFor', undefined);
         context.workspaceState.update('tenxDebug.demo.seen', true);
         openTour(p);
+        try { openDashboard(p); } catch (e) { /* prebuilt dashboard is optional */ }
         break;
       }
     }
@@ -952,7 +954,57 @@ const b = document.createElement('button'); b.textContent = 'Open in browser'; b
   reg('tenxDebug.dv.generateTestbench', () => generate(false));
   reg('tenxDebug.dv.runTest', runTest);
   reg('tenxDebug.dv.runRegression', runRegression);
+  reg('tenxDebug.dv.runExisting', async () => {
+    const folders = vscode.workspace.workspaceFolders || [];
+    const root = (folders[0] && folders[0].uri.fsPath) || null;
+    if (!root) { vscode.window.showWarningMessage('Open the folder that holds your testbench.'); return; }
+    const cfgPath = path.join(root, 'dvflow.byot.json');
+    if (!fs.existsSync(cfgPath)) {
+      const sample = { compile: '', run: 'make run TEST={test} SEED={seed}', tests: ['smoke'], seeds: [1], pass: 'TEST PASSED|UVM_ERROR :\\s+0', fail: 'TEST FAILED|UVM_FATAL|UVM_ERROR :\\s+[1-9]', cwd: '.' };
+      fs.writeFileSync(cfgPath, JSON.stringify(sample, null, 2) + '\n');
+      await vscode.window.showTextDocument(vscode.Uri.file(cfgPath));
+      vscode.window.showInformationMessage('Wrote dvflow.byot.json. Fill in your compile and run commands, then run again. No files are moved.');
+      return;
+    }
+    if (!trusted()) return;
+    out.show(true);
+    try {
+      const r = await require('./byot').run(root, { log: s => out.appendLine(s) });
+      vscode.window.showInformationMessage(`Existing testbench: ${r.results.filter(x => x.status === 'PASS').length}/${r.results.length} passed`);
+      if (r.runId) openDashboard(root, r.runId);
+    } catch (e) { fail('Run existing testbench', e); }
+  });
   reg('tenxDebug.dv.openDashboard', () => openDashboard());
+  reg('tenxDebug.dv.covmerge', async () => {
+    const root = await pickProject(); if (!root) return;
+    try { const m = require('./covmerge').write(root); vscode.window.showInformationMessage(m.best ? `Coverage merge: ${m.hit}/${m.total} bins. Most useful test: ${m.best.test}` : 'No coverage bins found in runs/.'); if (m.report) vscode.window.showTextDocument(vscode.Uri.file(m.report)); } catch (e) { fail('Merge coverage', e); }
+  });
+  reg('tenxDebug.dv.ral', async () => {
+    const root = await pickProject(); if (!root) return;
+    const f = await vscode.window.showOpenDialog({ filters: { Registers: ['rdl', 'xml'] }, openLabel: 'Generate RAL' });
+    if (!f) return;
+    try { const r = require('./ralgen').generate(f[0].fsPath, path.join(root, 'uvm', 'ral')); vscode.window.showInformationMessage(`UVM RAL: ${r.map.regs.length} register(s) written to uvm/ral`); } catch (e) { fail('Generate RAL', e); }
+  });
+  reg('tenxDebug.dv.hole', async () => {
+    const root = await pickProject(); if (!root) return;
+    const res = loadResults(root); if (!res) { vscode.window.showWarningMessage('No runs yet.'); return; }
+    const holes = (res.bins || []).filter(b => b.state === 'unhit');
+    if (!holes.length) { vscode.window.showInformationMessage('No empty coverage bins in the latest run.'); return; }
+    const pick = await vscode.window.showQuickPick(holes.map(b => ({ label: b.id, description: b.desc, b })), { placeHolder: 'Empty bin → sequence draft' });
+    if (!pick) return;
+    const d = require('./hole').draft(pick.b, runner.loadConfig(root));
+    const doc = await vscode.workspace.openTextDocument({ language: 'systemverilog', content: d.uvm });
+    vscode.window.showTextDocument(doc);
+  });
+  reg('tenxDebug.dv.bisect', async () => {
+    const root = await pickProject(); if (!root) return;
+    const good = await vscode.window.showInputBox({ prompt: 'Commit where the test still passed', placeHolder: 'good SHA or tag' });
+    if (!good) return;
+    const test = await vscode.window.showInputBox({ prompt: 'Test name', value: 'smoke' });
+    if (!test) return;
+    out.show(true);
+    try { const r = require('./bisect').run(root, { test, good, log: s => out.appendLine(s) }); vscode.window.showInformationMessage(r.firstBad ? `First bad commit: ${r.firstBad}` : 'Bisect finished'); } catch (e) { fail('Git bisect', e); }
+  });
   reg('tenxDebug.dv.rerunFailed', () => rerunFailed());
   reg('tenxDebug.dv.openFailure', () => openFailure());
   reg('tenxDebug.dv.capabilities', showCaps);

@@ -63,6 +63,7 @@ function hubHtml(nonce, state) {
   const actions = state.hasProject ? [
     { id: 'generate', label: 'Generate Testbench', icon: 'wand', primary: !state.hasTb },
     { id: 'regress', label: 'Run Regression', icon: 'run-all', primary: state.hasTb },
+    { id: 'byot', label: 'Run Existing Testbench', icon: 'play' },
     { id: 'dashboard', label: 'Open Dashboard', icon: 'dashboard' },
     { id: 'doctor', label: 'Check Tools', icon: 'pulse' },
     ...(advanced || state.hasPass ? [
@@ -190,6 +191,7 @@ class HubViewProvider {
       selectDut: 'tenxDebug.dv.selectDut',
       generate: 'tenxDebug.dv.generateTestbench',
       regress: 'tenxDebug.dv.runRegression',
+      byot: 'tenxDebug.dv.runExisting',
       dashboard: 'tenxDebug.dv.openDashboard',
       doctor: 'tenxDebug.dv.doctor',
       signoff: 'tenxDebug.dv.signoff',
@@ -218,7 +220,7 @@ async function runWizard(context) {
   const pick = await vscode.window.showQuickPick([
     { label: 'Student / learning', description: 'Start with the demo project and guided tour', role: 'student', detail: 'Best if you are new to UVM or this extension' },
     { label: 'DV engineer — new RTL', description: 'Select DUT → generate testbenches → regress', role: 'engineer', detail: 'Open your .sv file first for the fastest path' },
-    { label: 'Existing UVM / DV repo', description: 'Attach tools around an existing project', role: 'existing', detail: 'Check tools, open waveforms, coverage and hierarchy' },
+    { label: 'Existing UVM / DV repo', description: 'Run the testbench you already have', role: 'existing', detail: 'Run Existing Testbench, check tools, open waveforms, coverage and hierarchy' },
     { label: 'Browse the design library', description: '106 proven designs with specs', role: 'library', detail: 'Gates through AXI — ready to run' }
   ], { title: '10x EDA — how do you want to start?', ignoreFocusOut: true, placeHolder: 'Choose a start path (you can change this later from DV Hub)' });
   if (!pick) return;

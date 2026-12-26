@@ -28,11 +28,13 @@ function projectModel(root, cfg) {
 /** an empty parsed-log record (runner.parseSimLog shape) */
 function emptyParsed() { return { result: null, errors: 0, checks: 0, reason: '', mismatches: [], missing: [], timeout: null, scenarios: {}, bins: {}, asserts: [], license: false, licenseLines: [], firstError: null }; }
 
-/** scenario attribution for a test that does not print per-scenario lines (UVM): its scenarios share its checks */
-function attribute(model, lwTest, all, checks, fails) {
+/** scenario attribution: prefer DVFLOW_SCENARIO lines in the log; otherwise only the scenarios of this test */
+function attribute(model, lwTest, all, checks, fails, text) {
   const sc = {};
   if (!model) return sc;
-  const mine = model.scenarios.filter(s => all || s.test === lwTest);
+  const seen = new Set();
+  String(text || '').replace(/DVFLOW_SCENARIO\s+(SC-[\w-]+)/g, (_, id) => { seen.add(id); return _; });
+  const mine = model.scenarios.filter(s => seen.size ? seen.has(s.id) : (all || s.test === lwTest));
   for (const s of model.scenarios) sc[s.id] = { ran: mine.includes(s) ? 1 : 0, checks: mine.includes(s) ? checks : 0, fails: mine.includes(s) && fails ? 1 : 0 };
   return sc;
 }
@@ -49,11 +51,11 @@ function publish(root, cfg, o) {
   const meta = {
     runId: o.runId, kind: o.kind, started: o.started || new Date().toISOString(), finished: new Date().toISOString(), root, dut: cfg.dut.top, template: cfg.template, language: 'sv',
     simulator: det.adapter ? det.adapter.id : o.simId, simRequested: o.simId, simLabel: det.adapter ? det.adapter.label : o.simId, simVersion: det.version || '', simAvailable: true, simReason: '', simSource: det.source || '',
-    rev: 'unavailable', suite: o.kind === 'uvm' ? 'UVM' : (o.kind === 'pyuvm' ? 'pyuvm' : 'cocotb'), tests: [...new Set(o.runs.map(r => r.test))], seeds: [...new Set(o.runs.map(r => r.seed))], configs: ['default'],
+    rev: 'unavailable', suite: o.kind === 'uvm' ? 'UVM' : o.kind === 'pyuvm' ? 'pyuvm' : o.kind === 'byot' ? 'existing testbench' : 'cocotb', tests: [...new Set(o.runs.map(r => r.test))], seeds: [...new Set(o.runs.map(r => r.seed))], configs: ['default'],
     waves: o.runs.some(r => r.waves), coverage: { code: !!(o.codeCov && (!o.covModes || o.covModes.code)), functional: !o.covModes || o.covModes.functional, mode: o.covModes ? (o.covModes.code && o.covModes.functional ? 'both' : o.covModes.code ? 'code' : o.covModes.functional ? 'functional' : 'none') : 'functional', assertions: false },
     capabilities: Object.assign({}, caps, (o.kind === 'cocotb' || o.kind === 'pyuvm') ? { simulator_covergroups: 'unsupported' } : {}), unsupported: [], scenarioFilter: null, host: require('os').hostname(),
     request: { sim: o.simId, suite: o.kind, tests: [...new Set(o.runs.map(r => r.test))] }, codeCov: o.codeCov || null, funcCov: o.funcCov || null,
-    testbench: o.kind === 'uvm' ? 'UVM testbench (uvm/)' : o.kind === 'pyuvm' ? 'pyuvm testbench (pyuvm/)' : 'cocotb testbench (tb_cocotb/)'
+    testbench: o.kind === 'uvm' ? 'UVM testbench (uvm/)' : o.kind === 'pyuvm' ? 'pyuvm testbench (pyuvm/)' : o.kind === 'byot' ? 'existing testbench (dvflow.byot.json)' : 'cocotb testbench (tb_cocotb/)'
   };
   // cocotb/pyuvm do not sample covergroup bins in the log, but they do print which scenarios ran. Attribute the
   // functional bins to the scenarios each run actually executed (the same idea UVM uses for scenarios), so these
@@ -67,6 +69,7 @@ function publish(root, cfg, o) {
         if (b.unreachable) continue;
         const s = sc[b.scenario];
         if (s && s.ran) r.parsed.bins[b.id] = Math.max(r.parsed.bins[b.id] || 0, s.checks || 1);
+        if (s && s.ran) r.parsed.binsAssumed = true;
       }
     }
   }
@@ -99,12 +102,14 @@ function parseUvmLog(text, model, lwTest, all) {
   const p = emptyParsed();
   const sb = /seen=(\d+)\s+match=(\d+)\s+mismatch=(\d+)/.exec(text);
   const e = /UVM_ERROR\s*:\s*(\d+)/.exec(text), f = /UVM_FATAL\s*:\s*(\d+)/.exec(text);
-  p.checks = sb ? +sb[1] : 0;
+  p.checks = sb ? (+sb[2] + +sb[3]) : 0;
   p.errors = (sb ? +sb[3] : 0) || ((e ? +e[1] : 0) + (f ? +f[1] : 0));
-  p.result = e && f ? (+e[1] + +f[1] === 0 ? 'PASS' : 'FAIL') : null;
+  if (e && f && +e[1] + +f[1] === 0 && p.checks === 0) p.result = 'NOT CHECKED';
+  else if (/NOT CHECKED|reference model disabled|scoreboard made no comparisons/i.test(text) && !(sb && +sb[2] + +sb[3] > 0 && e && +e[1] === 0)) p.result = 'NOT CHECKED';
+  else p.result = e && f ? (+e[1] + +f[1] === 0 ? 'PASS' : 'FAIL') : null;
   const first = String(text).split(/\r?\n/).find(l => /UVM_(ERROR|FATAL)\s+\S+\(\d+\)|UVM_(ERROR|FATAL) @/.test(l));
   p.firstError = first ? first.trim() : null;
-  p.scenarios = attribute(model, lwTest, all, p.checks, p.errors);
+  p.scenarios = attribute(model, lwTest, all, p.checks, p.errors, text);
   return p;
 }
 

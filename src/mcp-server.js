@@ -79,8 +79,11 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { dut_file: { type: 'string' }, module: { type: 'string' }, name: { type: 'string', description: 'Prefix for generated classes' }, out_dir: { type: 'string' }, passive: { type: 'boolean' } }, required: ['dut_file', 'name', 'out_dir'] },
     run: a => {
       const mods = hdl.parseModules(read(a.dut_file));
-      const dut = a.module ? mods.find(m => m.name === a.module) : mods[0];
+      let dut = a.module ? mods.find(m => m.name === a.module) : mods[0];
       if (!dut) throw new Error('module not found');
+      try { const sp = require('./slangparse').parseFile(a.dut_file, dut.name); if (sp && sp.ports && sp.ports.length && !sp.error) dut = sp; } catch (e) { /* regex parser remains */ }
+      const blocked = (dut.ports || []).filter(p => p.dir === 'unparsed' || p.dir === 'interface');
+      if (blocked.length) throw new Error(`Cannot read ${blocked.length} port(s) on '${dut.name}': ${blocked.map(p => p.text || `${p.type} ${p.name}`).join('; ')}. Install slang so struct, package and interface ports can be read.`);
       const out = path.resolve(a.out_dir);
       const r = uvmgen.generate({ name: a.name, dut, active: !a.passive, features: { coverage: true, scoreboard: true, assertions: true, questa: true }, rtlFiles: [path.relative(out, path.resolve(a.dut_file)).replace(/\\/g, '/')] });
       fs.mkdirSync(out, { recursive: true });

@@ -503,11 +503,11 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c
 function runPath(p){ return D.links.toRun + '/' + p; }
 var TONE = {PASS:'pass',passed:'pass',hit:'pass',covered:'pass',reported:'pass',yes:'pass',
   FAIL:'fail',failed:'fail',unhit:'fail','not covered':'fail',
-  TIMEOUT:'fail',ERROR:'warn',INCOMPLETE:'warn',partial:'warn',
+  TIMEOUT:'fail',ERROR:'warn',INCOMPLETE:'warn',partial:'warn','NOT CHECKED':'warn',
   BLOCKED:'block',LICENSE:'block',blocked:'block'};
 function tone(s){ return TONE[s] || 'mute'; }
 function pill(s, label){ return '<span class="pill t-' + tone(s) + '"><i></i>' + esc(label == null ? s : label) + '</span>'; }
-function glyph(s){ return {PASS:'✓',FAIL:'✕',TIMEOUT:'⏱',ERROR:'!',INCOMPLETE:'…',BLOCKED:'⊘',LICENSE:'⊘',CANCELLED:'–'}[s] || '·'; }
+function glyph(s){ return {PASS:'✓',FAIL:'✕',TIMEOUT:'⏱',ERROR:'!','NOT CHECKED':'?',INCOMPLETE:'…',BLOCKED:'⊘',LICENSE:'⊘',CANCELLED:'–'}[s] || '·'; }
 function fmtTime(s){ if (s == null) return '–'; return s < 1 ? s.toFixed(2) + ' s' : s < 60 ? s.toFixed(1) + ' s' : Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's'; }
 function sum(a, f){ return a.reduce(function(x, y){ return x + (f(y) || 0); }, 0); }
 function uniq(a){ var o = []; a.forEach(function(x){ if (o.indexOf(x) < 0) o.push(x); }); return o; }
@@ -553,6 +553,7 @@ $('#sub').innerHTML = [
   var cls, big, small;
   if (!T.runs) { cls = 'v-warn'; big = 'No runs'; small = m.simAvailable === false ? 'simulator unavailable' : 'nothing executed'; }
   else if (T.pass === T.runs) { cls = 'v-pass'; big = 'All ' + T.runs + ' passed'; small = 'functional coverage ' + (D.coverage.functional.pct == null ? 'n/a' : D.coverage.functional.pct + '%'); }
+  else if (T.notChecked) { cls = 'v-warn'; big = T.notChecked + ' not checked'; small = T.pass + ' of ' + T.runs + ' passed · a run with no compare is never PASS'; }
   else if (T.fail + T.timeout) { cls = 'v-fail'; big = (T.fail + T.timeout) + ' failing'; small = T.pass + ' of ' + T.runs + ' passed'; }
   else { cls = 'v-warn'; big = (T.runs - T.pass) + ' not passed'; small = (T.blocked ? T.blocked + ' blocked · ' : '') + (T.error ? T.error + ' error' : ''); }
   var v = $('#verdict'); v.className = 'verdict ' + cls;
@@ -869,7 +870,8 @@ function renderBins(){
     if (CS.open[b.id]) h += '<tr class="detail"><td colspan="6"><div style="display:grid;gap:8px"><div><b>Contributing runs</b> <span class="muted">(' + esc(b.attribution || '') + ')</span></div><div class="contrib">' + (b.contributors.length ? b.contributors.map(function(c){ return '<span>' + esc(c.test + ' #' + c.seed + (MULTI ? ' @' + c.config : '')) + ' ×' + c.hits + '</span>'; }).join('') : '<span class="muted">none</span>') + '</div>' +
       (b.stimulus ? '<div><b>Stimulus:</b> <code>' + esc(b.stimulus) + '</code></div>' : '') +
       (b.waiver ? '<div class="sugg"><b>Waived</b> by ' + esc(b.waiver.reviewer) + ': ' + esc(b.waiver.rationale) + (b.waiver.expires ? ' (expires ' + esc(b.waiver.expires) + (b.waiver.expired ? ', EXPIRED' : '') + ')' : '') + '</div>' : '') +
-      (b.suggestion ? '<div class="sugg"><b>' + esc(b.suggestion.kind) + ':</b> ' + esc(b.suggestion.reason) + '<br>Suggested stimulus: <code>' + esc(b.suggestion.stimulus) + '</code></div>' : '') + '</div></td></tr>';
+      (b.suggestion ? '<div class="sugg"><b>' + esc(b.suggestion.kind) + ':</b> ' + esc(b.suggestion.reason) + '<br>Suggested stimulus: <code>' + esc(b.suggestion.stimulus) + '</code></div>' : '') +
+      (b.state === 'unhit' ? '<div class="sugg"><b>Sequence draft:</b> <code>dvflow hole --bin ' + esc(b.id) + '</code><pre style="white-space:pre-wrap;margin:6px 0 0">' + esc('// drive: ' + (b.stimulus || b.cond || b.desc || '')) + '</pre></div>' : '') + '</div></td></tr>';
   });
   if (!bs.length) h += '<tr><td colspan="6"><div class="empty-state"><b>No bins match</b>Clear the search or pick another state.</div></td></tr>';
   $('#bins-tbl').innerHTML = h + '</tbody></table>';
@@ -897,7 +899,7 @@ function traceView(){
 function failuresView(){
   if (!BAD.length) return '<div class="panel"><div class="empty-state" style="padding:56px 16px"><b>No failures</b>All ' + T.runs + ' runs passed' + (D.coverage.functional.pct != null ? ' with ' + D.coverage.functional.pct + '% functional coverage' : '') + '.</div></div>';
   var h = '';
-  if (D.signatures.length) h += '<div class="panel"><div class="panel-h"><h2>Failure signatures</h2><span class="hint">Repeated failures grouped by first error</span></div>' + D.signatures.map(function(s){
+  if (D.signatures.length) h += '<div class="panel"><div class="panel-h"><h2>Failure groups</h2><span class="hint">' + D.signatures.length + ' group' + (D.signatures.length > 1 ? 's' : '') + ' from ' + BAD.length + ' failing run' + (BAD.length > 1 ? 's' : '') + ' · same first error together</span></div>' + D.signatures.map(function(s){
     var tri = s.runs[0] && s.runs[0].failureDir ? LOGS[s.runs[0].failureDir + '/triage.md'] : null;
     return '<div class="sig"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + pill('FAIL', s.kind) + '<b>' + s.runs.length + ' run' + (s.runs.length > 1 ? 's' : '') + '</b><span class="spacer"></span>' + s.runs.map(function(r){ var ri = RUNS.findIndex(function(z){ return z.test === r.test && z.seed === r.seed && z.config === r.config; }); return '<button class="rchip t-fail" data-run="' + ri + '">' + esc(r.test + ' #' + r.seed) + '</button>'; }).join(' ') + '</div><div class="first">' + esc(s.first) + '</div>' + (tri ? '<details><summary class="muted" style="cursor:pointer">Triage notes for ' + esc(s.runs[0].test + ' #' + s.runs[0].seed) + '</summary>' + md(tri) + '</details>' : '') + '</div>';
   }).join('') + '</div>';

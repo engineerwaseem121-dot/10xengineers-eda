@@ -40,14 +40,27 @@ function relToDesign(projectPath) {
   return '../' + n;
 }
 
-function parse(text) {
+function parse(text, baseDir, seen) {
   const incdirs = [], files = [];
+  seen = seen || new Set();
   for (const line of String(text).split(/\r?\n/)) {
     let s = line.trim();
     if (!s || s.startsWith('//') || s.startsWith('#')) continue;
     const slash = s.indexOf('//');
     if (slash >= 0) s = s.slice(0, slash).trim();
-    if (!s || s.startsWith('-f ')) continue;
+    if (!s) continue;
+    if (s.startsWith('-f ') || s.startsWith('-F ')) {
+      if (!baseDir) continue;
+      const nested = s.slice(3).trim().replace(/^["']|["']$/g, '');
+      const abs = path.resolve(baseDir, nested);
+      if (seen.has(abs) || !fs.existsSync(abs)) continue;
+      seen.add(abs);
+      const inner = parse(fs.readFileSync(abs, 'utf8'), path.dirname(abs), seen);
+      const up = d => isAbs(d) ? d : norm(path.relative(baseDir, path.resolve(path.dirname(abs), d)));
+      incdirs.push(...inner.incdirs.map(up));
+      files.push(...inner.files.map(up));
+      continue;
+    }
     if (s.startsWith('+incdir+')) incdirs.push(s.slice(8));
     else files.push(s);
   }
@@ -232,7 +245,7 @@ function sourcesText(root, tbName, cwd) {
   const tbBase = path.join(root, tbName);
   const chunks = [];
   const add = (base, text) => {
-    const p = parse(text);
+    const p = parse(text, base);
     for (const d of p.incdirs) chunks.push('+incdir+' + fromBase(base, d, cwd));
     for (const f of p.files) chunks.push(fromBase(base, f, cwd));
   };
@@ -256,11 +269,11 @@ function readProject(root) {
   const neu = path.join(root, DESIGN_DIR, 'design.f');
   const old = path.join(root, 'design.f');
   if (fs.existsSync(neu)) {
-    const p = parse(fs.readFileSync(neu, 'utf8'));
+    const p = parse(fs.readFileSync(neu, 'utf8'), path.join(root, DESIGN_DIR));
     const toProj = rel => isAbs(rel) ? norm(rel) : norm(path.relative(root, path.resolve(path.join(root, DESIGN_DIR), rel)));
     return { incdirs: p.incdirs.map(toProj), files: p.files.map(toProj) };
   }
-  if (fs.existsSync(old)) return parse(fs.readFileSync(old, 'utf8'));
+  if (fs.existsSync(old)) return parse(fs.readFileSync(old, 'utf8'), root);
   return null;
 }
 

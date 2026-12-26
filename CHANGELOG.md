@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.31.0
+- **Bring your own testbench, and no false PASS.** `dvflow byot` runs the engineer's compile and run commands. A run with no compare is **NOT CHECKED**, including a generated bench that executed zero checks.
+- **slang reads the DUT.** Struct, package and interface / modport ports are elaborated with slang, then flattened for the testbench. The regex parser remains the fallback when slang is not installed.
+- **Parallel regression.** Local jobs stay the default (`--jobs` / `DVFLOW_JOBS`). `--farm lsf` submits with `bsub -K`. `--farm slurm` uses `srun` or `sbatch --wait`.
+- **Xcelium adapter.** `xrun` is wired for SV and UVM. VCS and Xcelium stay labelled unvalidated until a licence run succeeds on that machine.
+- **Coverage merge.** `dvflow covmerge` joins bins across runs and ranks tests by unique bins hit.
+- **UVM RAL.** `dvflow ral --file regs.rdl` or an IP-XACT XML file writes a UVM register model.
+- **Multi-agent UVM.** APB, AXI4-Lite and AXI-Stream each get their own agent under `uvm/agents/`. The agents are compiled into the package and instantiated in the environment. They stay passive unless `+ACTIVE_PROTO` is set, so the generated pin-level tests keep driving.
+- **Two clocks.** An async FIFO (`wr_clk` / `rd_clk`) drives writes on the write clock and reads on the read clock, then waits for the CDC synchronisers before checking. The reference model uses the same write-then-read order, because the two clocks do not share a cycle.
+- **Failure groups, git bisect, coverage holes.** Failures with the same first error stay in one group. `dvflow bisect --good <sha>` finds the first bad commit. An empty bin drafts a sequence (`dvflow hole --bin …`).
+- **Faster UVM rebuilds.** A compiled UVM library is cached under `~/.dvflow/cache/uvm` and reused when the sources have not changed, including Verilator builds inside the Docker toolchain.
+- **Demo without Docker.** Create Demo Project writes prebuilt results and opens the dashboard immediately.
+
+## 0.30.0
+- **A pass means something was checked.** The UVM pipeline scoreboard keeps the same queue model as the SV bench, including latency. The UVM monitor samples before the clock edge, so the latency check uses that timing. A run with zero comparisons is **NOT CHECKED**, never PASS. The Generate UVM wizard raises an error until `predict()` is written. Dashboard check counts are `match + mismatch`.
+- **UVM reset tests apply reset.** `do_reset()` pulses reset through the driver, and the scoreboard resets its model. A scenario is marked run only when the log shows it.
+- **Honest sign-off.** Skipped steps are named: "Ready, except: formal skipped (reason)".
+- **X on an output fails the UVM compare.** Observed values are `logic`, compared with `!==`, and X/Z is an error. Generated UVM enables the X assertions.
+- **Unknown ports stop the flow.** A typed, struct or interface port is named in the error instead of being dropped, including in Generate UVM Environment. Packed ranges such as `[3:0][7:0]` keep their full width.
+- **Run the testbench you already have.** `dvflow byot` and **Run Existing Testbench** take compile/run commands, `{test}` and `{seed}`, and pass/fail patterns. No files are moved. Nested `-f` file lists are read. Local regressions can run several jobs at a time (`DVFLOW_JOBS`).
+- **Page and CI path.** Marketplace documentation links use GitHub URLs. The 47/49 RTLLM wording, VCS experimental label, Docker/Podman line and privacy line are on the README. CI looks for `testplan/testplan.xlsx`. The container path check matches whitespace, not the letter `s`.
+
 ## 0.29.13
 - **Toolchain image 1.0.3.** Verilator is the 5.055 development build (`verilator/verilator` `ae4ea92`, 18 Dec 2026). The newest tagged release is still 5.054 (1 Nov 2026). This build adds `inside` on associative and wildcard arrays, `iff` on covergroup bins and crosses, string and array conversion, dynamic-array parameters, wildcard randomization, and `$coverage_control`.
 - **The UVM kit is unchanged.** chipsalliance/uvm-verilator `5d72b661` (UVM 1800.2-2020.3.2) stays at `/opt/uvm`.

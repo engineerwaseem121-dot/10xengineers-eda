@@ -40,6 +40,7 @@ function slangCandidates(cfg) {
   const yosys = cfg.get('netlist.yosysPath', '');
   if (yosys && yosys !== 'yosys') add(path.join(path.dirname(yosys), exe));
   const home = os.homedir();
+  add(path.join(home, '.dvflow', 'tools', 'slang', exe));
   const roots = [
     process.env.OSS_CAD_SUITE && path.join(process.env.OSS_CAD_SUITE, 'bin'),
     path.join(home, 'oss-cad-suite', 'bin'),

@@ -309,17 +309,20 @@ function pipeline(cfg, ports) {
   ];
   return {
     seq: true, roles: r, width: W, inputs, outputs: ports.filter(p => p.dir === 'output').map(p => ({ name: p.name, width: p.width })),
-    decl: `  logic [${W - 1}:0] exp_q [$];\n  int n_out = 0, n_in = 0;\n  bit p_valid = 0;`,
-    reset: '    exp_q.delete();',
-    step: `    if (in_${r.in_valid}) begin exp_q.push_back(${xf}); n_in++; end`,
+    decl: `  logic [${W - 1}:0] exp_q [$];\n  int exp_cyc [$];\n  int n_out = 0, n_in = 0, cycle = 0;\n  bit p_valid = 0;`,
+    reset: '    exp_q.delete(); exp_cyc.delete(); cycle = 0;',
+    step: `    cycle++;\n    if (in_${r.in_valid}) begin exp_q.push_back(${xf}); exp_cyc.push_back(cycle); n_in++; end`,
     checkCode: `    if (${r.out_valid} === 1'b1) begin
       n_out++;
       if (exp_q.size() == 0) fail_check("${r.out_valid}", 0, 1, "unexpected transaction (nothing outstanding)");
       else begin : sb_compare
         logic [${W - 1}:0] e;
+        int pushed;
         e = exp_q.pop_front();
+        pushed = exp_cyc.pop_front();
         checks++; sc_checks[cur_sc]++;
         if (${r.out_data} !== e) fail_check("${r.out_data}", e, ${r.out_data}, "data mismatch");
+        if ((cycle - pushed) != ${Math.max(0, L - 1)}) fail_check("latency", ${L}, (cycle - pushed) + 1, "beat arrived on the wrong cycle");
       end
     end`,
     endCode: `    repeat (${L + 2}) apply(1'b0, ${W}'d0);
@@ -568,6 +571,48 @@ const TEMPLATES = {
   shift_register: { label: 'Shift register', build: shift },
   pipeline: { label: 'Valid/data pipeline (scoreboard)', build: pipeline },
   fifo: { label: 'Synchronous FIFO (full/empty/count, overflow/underflow)', build: fifo },
+  async_fifo: { label: 'Asynchronous FIFO (separate write and read clocks)', build: (c, p, v) => {
+    const m = fifo(c, p, v);
+    const names = p.map(x => x.name);
+    const wr = names.find(n => /^(wr_clk|clk_wr|wclk|write_clk)$/i.test(n)) || 'wr_clk';
+    const rd = names.find(n => /^(rd_clk|clk_rd|rclk|read_clk)$/i.test(n)) || 'rd_clk';
+    m.clocks = [{ name: wr, period_ns: (c.clock && c.clock.period_ns) || 10 }, { name: rd, period_ns: ((c.clock && c.clock.period_ns) || 10) * 1.4 }];
+    m.async = true;
+    m.cdc_cycles = (c.behavior && c.behavior.cdc_cycles) || 4;
+    m.note = `async FIFO: write clock ${wr}, read clock ${rd}`;
+    m.requirements = (m.requirements || []).concat([{ id: 'REQ-CDC-01', text: 'Data written on the write clock shall be readable on the read clock without loss or duplication.' }]);
+    const W = m.width || 8;
+    const A = (w, d, r) => `apply(${w}, ${d}, ${r});`;
+    m.scenarios = (m.scenarios || []).map(s => {
+      if (s.id === 'SC-FIFO-004') return Object.assign({}, s, { title: 'Write then read across clock domains', desc: 'Writes on wr_clk and reads on rd_clk, with a CDC wait between them.', stimulus: 'mid-level writes, then write/read pairs, then empty and full corner cases', expected: 'level follows the writes and reads; no loss or duplication', body: `do_reset(); repeat (${Math.max(1, Math.floor((m.depth || 8) / 2))}) ${A("1'b1", `${W}'(rnd())`, "1'b0")} repeat (4) begin ${A("1'b1", `${W}'(rnd())`, "1'b0")} ${A("1'b0", `${W}'d0`, "1'b1")} end do_reset(); ${A("1'b1", `${W}'h3c`, "1'b0")} ${A("1'b0", `${W}'d0`, "1'b1")} do_reset(); repeat (${m.depth || 8}) ${A("1'b1", `${W}'(rnd())`, "1'b0")} ${A("1'b0", `${W}'d0`, "1'b1")} repeat (${m.depth || 8}) ${A("1'b0", `${W}'d0`, "1'b1")} ${A("1'b0", `${W}'d0`, "1'b0")}` });
+      if (s.id === 'SC-FIFO-007') return Object.assign({}, s, { body: `do_reset(); repeat (ITERATIONS / 2) ${A("1'((rnd() & 3) != 0)", `${W}'(rnd())`, "1'b0")} repeat (ITERATIONS / 2) ${A("1'b0", `${W}'d0`, "1'((rnd() & 3) != 0)")} ${A("1'b0", `${W}'d0`, "1'b0")}` });
+      return s;
+    });
+    const DEPTH = m.depth || 8;
+    const AW = Math.max(1, Math.ceil(Math.log2(DEPTH)));
+    const SW = AW + 1;
+    const wrd = (m.roles && m.roles.wr_data) || 'wr_data';
+    // two clocks cannot share a cycle: apply() writes, waits for CDC, then reads, so the model does the same
+    m.step = `    p_size = m_size;
+    m_do_wr = wr_txn && (m_size != ${SW}'d${DEPTH});
+    m_tail = m_head + m_size;
+    if (m_tail >= ${DEPTH}) m_tail = m_tail - ${DEPTH};
+    m_wrap_now = m_do_wr && (m_tail == ${DEPTH - 1});
+    if (m_do_wr) m_mem[m_tail[${AW - 1}:0]] = in_${wrd};
+    if (m_do_wr) m_size = m_size + 1'b1;
+    m_do_rd = rd_txn && (m_size != ${SW}'d0);
+    if (m_do_rd) m_rd_data = m_mem[m_head];
+    if (m_do_rd) m_head = (m_head == ${AW}'d${DEPTH - 1}) ? '0 : m_head + 1'b1;
+    if (m_do_rd) m_size = m_size - 1'b1;`;
+    m.bins = (m.bins || []).map(b => {
+      if (b.id === 'BIN-FIFO-RW_SAME_CYCLE') return Object.assign({}, b, { desc: 'write then read in one apply, after the CDC wait', stimulus: 'write, wait, then read' });
+      if (b.id === 'BIN-FIFO-RW_WHEN_EMPTY') return Object.assign({}, b, { desc: 'write then read starting from empty', cond: 'wr_txn && rd_txn && p_size == ' + SW + "'d0", stimulus: 'write then read after reset' });
+      if (b.id === 'BIN-FIFO-RW_WHEN_FULL') return Object.assign({}, b, { desc: 'write then read starting from full', cond: 'wr_txn && rd_txn && p_size == ' + SW + "'d" + DEPTH, stimulus: 'fill, then write then read' });
+      return b;
+    });
+    m.requirements = (m.requirements || []).map(r => r.id === 'REQ-FIFO-04' ? Object.assign({}, r, { text: 'A write on the write clock followed by a read on the read clock shall both happen when neither is blocked, and the data shall cross the clock-domain synchronisers.' }) : r);
+    return m;
+  } },
   memory: { label: 'Single-port memory / RAM (write, read-back, reset value)', build: memory },
   ...Object.fromEntries(Object.keys(ET.TEMPLATE_SPECS).map(k => [k, { label: ET.LABELS[k], build: (c, p) => ET.build(k, c, p), expr: true }])),
   bus_regs: { label: 'Bus register block (APB / AXI4-Lite / Wishbone slave, register map from the spec)', build: (c, p) => require('./bustemplate').busRegs(c, p) },

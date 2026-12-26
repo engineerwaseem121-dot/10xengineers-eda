@@ -297,6 +297,7 @@ Exit codes: 0 means everything passed, 1 means failures, 2 means incomplete or a
   - DFFs, registers and latches
   - shift registers
   - valid/data pipelines (in-order scoreboard with an end-of-test missing-transaction check)
+  - synchronous FIFOs, and async FIFOs with separate `wr_clk` / `rd_clk`
   - custom DUTs with your own model
 - **Testbench modes**:
   - lightweight self-checking SystemVerilog: directed smoke and boundary tests, exhaustive and seeded-random tests, a timeout, race-free drive and sample timing, and a single `DVFLOW_RESULT PASS|FAIL` line
@@ -305,7 +306,12 @@ Exit codes: 0 means everything passed, 1 means failures, 2 means incomplete or a
 - **Simulator adapters**:
   - **Icarus Verilog**, validated
   - **Questa**: build and elaborate validated; simulation needs a license
-  - **VCS**: implemented, not yet validated
+  - **VCS**: experimental, implemented, not yet validated
+  - **Xcelium**: experimental, implemented, not yet validated
+  - **Bring your own testbench**: `dvflow byot` runs the compile and run commands you write
+  - **slang**: struct, package and interface ports, when slang is installed
+  - **Farm**: `--farm local|lsf|slurm`
+  - **Coverage merge, RAL, bisect, coverage-hole drafts**: `dvflow covmerge`, `dvflow ral`, `dvflow bisect`, `dvflow hole`
 
   Each adapter reports its capabilities. Unsupported metrics are shown as *unsupported* and never count towards totals.
 - **Regression**:
@@ -319,7 +325,8 @@ Exit codes: 0 means everything passed, 1 means failures, 2 means incomplete or a
   - coverage by type and by requirement
   - hit / unhit / waived / unsupported / unavailable filters, with per-test/seed attribution
   - a suggested stimulus and category for every unhit item
-  - failure signatures and a comparison with the previous run
+  - failure groups (same first error together) and a comparison with the previous run
+  - empty coverage bins show a sequence-draft hint
 - **Also**:
   - SVA templates for reset, hold, wrap and illegal values
   - waivers with reviewer and expiry

@@ -1,6 +1,6 @@
 # 10x EDA: Verilog, SystemVerilog, UVM, SV_Tb, UVM_Tb, Waveform Analyzer, RTL, FSM viewer
 
-**The design-verification suite for VS Code.** Open one RTL file and get self-checking SystemVerilog, UVM and cocotb testbenches, regressions on Icarus, Verilator, Questa or VCS, a live dashboard, an Excel test plan, waveforms with protocol decoders, formal proof and sign-off. No simulator install and no license are needed for the open-source flow.
+**The design-verification suite for VS Code.** Open one RTL file and get self-checking SystemVerilog, UVM and cocotb testbenches, regressions on Icarus, Verilator, Questa, VCS or Xcelium, a live dashboard, an Excel test plan, waveforms with protocol decoders, formal proof and sign-off. You can also run the testbench you already have. slang reads struct, package and interface ports. The open-source flow uses one Docker image (or Podman). There is no telemetry; RTL stays on your machine unless you turn on AI help.
 
 **Book a free demo.** A live walkthrough of the extension, at no cost, on your block or a design from the library. [Email waseemabbas121a@gmail.com](mailto:waseemabbas121a@gmail.com?subject=Free%20demo%20of%2010x%20EDA&body=Hi%20Waseem%2C%0A%0AI%20would%20like%20a%20free%20demo%20of%20the%2010x%20EDA%20extension.%0A%0AName%3A%20%0ATeam%20or%20company%3A%20%0AWhat%20I%20want%20to%20see%3A%20%0ASimulator%20(Icarus%2C%20Verilator%2C%20Questa%2C%20VCS%2C%20or%20none%20yet)%3A%20%0ATimes%20that%20work%3A%20%0A) or [open a demo request](https://github.com/engineerwaseem121-dot/10xengineers-eda/issues/new?template=book-demo.yml).
 
@@ -25,7 +25,8 @@ Open-source tools come from the Docker image `ghcr.io/engineerwaseem121-dot/eda-
 <tr><td>Icarus Verilog 14.0 (devel)</td><td>SystemVerilog, cocotb, pyuvm, and IVL_UVM (a UVM subset, via <code>ivl-uvm</code>)</td><td>Functional bins from the scenarios the run executed</td></tr>
 <tr><td>Verilator 5.055 (devel)</td><td>SystemVerilog, UVM, cocotb, pyuvm</td><td>Code coverage (line, branch, toggle). UVM covergroups from Verilator 5.036 up. This build also has <code>inside</code> on associative and wildcard arrays, <code>iff</code> on covergroup bins, and string/array conversion</td></tr>
 <tr><td>QuestaSim / ModelSim</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
-<tr><td>Synopsys VCS</td><td>SystemVerilog, VHDL, UVM</td><td>Code coverage and SV covergroups</td></tr>
+<tr><td>Synopsys VCS (experimental)</td><td>SystemVerilog, VHDL, UVM</td><td>Implemented, not yet validated on a licence</td></tr>
+<tr><td>Cadence Xcelium (experimental)</td><td>SystemVerilog, VHDL, UVM</td><td>Implemented, not yet validated on a licence</td></tr>
 <tr><td>GHDL</td><td>VHDL</td><td>VHDL asserts, VCD and GHW waveforms</td></tr>
 </tbody>
 </table>
@@ -117,16 +118,16 @@ The viewer opens <code>.vcd</code> inside VS Code. <code>.fst</code> and <code>.
 </tbody>
 </table>
 
-Every step is also a terminal command, for make and CI: `dvflow init`, `regress`, `uvm`, `cocotb`, `pyuvm`, `signoff`, `mutate`, `library`, `new`, `check-tools`, `toolchain`.
+Every step is also a terminal command, for make and CI: `dvflow init`, `regress`, `uvm`, `cocotb`, `pyuvm`, `byot`, `signoff`, `mutate`, `library`, `new`, `check-tools`, `toolchain`.
 
 ## Highlights
 
 | | |
 |---|---|
 | **Testbenches are generated for you** | A self-checking SV testbench, a full UVM environment and a cocotb testbench, all generated from your ports and sharing one test plan and reference model |
-| **It recognises your design** | It names the design type (adder, mux, FIFO, ALU, APB slave…) from your ports and code and explains why, at 96% accuracy on an outside benchmark |
+| **It recognises your design** | It names the design type (adder, mux, FIFO, ALU, APB slave…) from your ports and code and explains why. On the RTLLM set it named the type correctly on 47 of 49 designs |
 | **106-design library** | Gates through AXI, each with a spec and RTL proven against it. Start any project from one |
-| **No license, no installs** | Icarus 14 with IVL_UVM, Verilator 5.055 with Accellera UVM, Yosys, SymbiYosys and cocotb download as one Docker image on the first run. Questa and VCS are used when you have them |
+| **One Docker image, no simulator setup** | Icarus 14 with IVL_UVM, Verilator 5.055 with Accellera UVM, Yosys, SymbiYosys and cocotb download as one image on the first run (~1.2 GB). Docker or Podman. Questa and VCS are used when you have them |
 | **Evidence, not opinions** | A dashboard with pass rate, code and functional coverage and coverage holes, plus a test plan in YAML and Excel where every requirement is linked to the runs that prove it |
 | **Debug in minutes** | Failure triage, waveforms written only for failing tests, 11 protocol decoders, X-trace back to the RTL line, and FSM states |
 | **Sign-off and quality** | Lint, synthesis, equivalence checking, gate-level simulation, formal proof and mutation testing in one checklist |
@@ -315,10 +316,10 @@ Waseem Abbas replies to schedule the session.
 
 ## Documentation
 
-- [Reference](docs/REFERENCE.md): every feature in detail
-- [Design library](examples/library/README.md): the conventions, and how to add a design
-- [Docker toolchain](container/README.md): images, modes and offline use
-- [Maintainers](docs/MAINTAINERS.md): releasing the extension and the tools image
-- [Changelog](CHANGELOG.md)
+- [Reference](https://github.com/engineerwaseem121-dot/10xengineers-eda/blob/main/docs/REFERENCE.md): every feature in detail
+- [Design library](https://github.com/engineerwaseem121-dot/10xengineers-eda/blob/main/examples/library/README.md): the conventions, and how to add a design
+- [Docker toolchain](https://github.com/engineerwaseem121-dot/10xengineers-eda/blob/main/container/README.md): images, modes and offline use
+- [Maintainers](https://github.com/engineerwaseem121-dot/10xengineers-eda/blob/main/docs/MAINTAINERS.md): releasing the extension and the tools image
+- [Changelog](https://github.com/engineerwaseem121-dot/10xengineers-eda/blob/main/CHANGELOG.md)
 
 Built by [Waseem Abbas](mailto:waseemabbas121a@gmail.com) at 10xEngineers. MIT license. Free demo: [waseemabbas121a@gmail.com](mailto:waseemabbas121a@gmail.com?subject=Free%20demo%20of%2010x%20EDA). Feedback and issues: [GitHub](https://github.com/engineerwaseem121-dot/10xengineers-eda/issues).

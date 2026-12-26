@@ -409,8 +409,9 @@ t('UVM monitor samples reset through the clocking block', () => {
   const g = R('src/uvmgen.js').generate({ name: 'c', active: true, dut: { name: 'c', ports: [port('clk', 'input', 1), port('reset', 'input', 1), port('count', 'output', 4)] }, clock: 'clk', reset: 'reset', resetActiveLow: false });
   const files = g.files || g;
   const txt = (Array.isArray(files) ? files.map(f => f.content || f.text || '') : Object.values(files).map(v => typeof v === 'string' ? v : (v && (v.content || v.text)) || '')).join('\n');
-  assert.ok(/if \(vif\.mon_cb\.reset\) continue;/.test(txt), 'monitor gates on vif.mon_cb.reset');
+  assert.ok(/if \(vif\.mon_cb\.reset\) begin/.test(txt), 'monitor gates on vif.mon_cb.reset');
   assert.ok(/input count, reset;/.test(txt), 'reset is a mon_cb input');
+  assert.ok(/apply_reset/.test(txt), 'reset is reported to the scoreboard');
 });
 
 console.log('Docker toolchain helpers');
@@ -705,6 +706,171 @@ t('slang is searched beside yosys and in OSS CAD Suite', () => {
   const c = LINT.slangCandidates(cfg);
   assert.strictEqual(c[0], 'slang');
   assert.ok(c.some(p => /slang\.exe$/i.test(p) && /oss-cad-suite/i.test(p)), c.join('\n'));
+});
+
+console.log('Trust fixes: ports, PASS rules, BYOT, file lists');
+const HDL = R('src/hdlparse.js');
+t('typed and struct ports are kept as unparsed, not dropped', () => {
+  const m = HDL.parseModules('module m(input logic clk, input my_pkg::req_t req_i, output tlul_pkg::tl_d2h_t tl_o); endmodule')[0];
+  assert.ok(m.ports.some(p => p.dir === 'unparsed' && /req_i/.test(p.name + p.text)));
+  assert.ok(m.ports.some(p => p.dir === 'unparsed' && /tl_o/.test(p.name + p.text)));
+});
+t('packed [3:0][7:0] is 32 bits', () => {
+  assert.strictEqual(HDL.rangeInfo('[3:0][7:0]', {}).width, 32);
+});
+t('resolveDut stops on a struct port', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'port-'));
+  fs.writeFileSync(path.join(dir, 'm.sv'), 'module m(input logic clk, input req_t req_i); endmodule\n');
+  assert.throws(() => TB.resolveDut({ dut: { top: 'm', files: ['m.sv'] } }, dir, {}, f => fs.readFileSync(f, 'utf8')), /req_i|req_t/);
+});
+t('resolveDut reads a packed struct port through slang', () => {
+  if (!R('src/slangparse.js').findSlang()) return;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'port-ok-'));
+  fs.writeFileSync(path.join(dir, 'm.sv'), 'package p; typedef struct packed { logic [3:0] a; logic [7:0] d; } req_t; endpackage\nmodule m(input logic clk, input p::req_t req_i, output logic q); assign q = req_i.a[0]; endmodule\n');
+  const d = TB.resolveDut({ dut: { top: 'm', files: ['m.sv'], incdirs: [], params: {} }, clock: { name: 'clk' }, reset: { name: '' } }, dir, {}, f => fs.readFileSync(f, 'utf8'));
+  const req = d.ports.find(p => p.name === 'req_i');
+  assert.ok(req && req.width === 12 && req.dir === 'input', JSON.stringify(req));
+});
+t('UVM generator stops on a struct port instead of dropping it', () => {
+  const dut = HDL.parseModules('module m(input logic clk, input logic rst_n, input req_t req_i, output logic q); endmodule')[0];
+  assert.throws(() => R('src/uvmgen.js').generate({ name: 'c', active: true, features: { scoreboard: true }, dut }), /req_i|req_t/);
+});
+t('pipeline UVM custom enables the queue checker', () => {
+  const ports = [port('clk', 'input', 1), port('rst_n', 'input', 1), port('in_valid', 'input', 1), port('in_data', 'input', 8), port('out_valid', 'output', 1), port('out_data', 'output', 8)];
+  const cfg = TB.withDefaults({ template: 'pipeline', dut: { top: 'pipe' }, behavior: { latency: 1 }, clock: { name: 'clk' }, reset: { name: 'rst_n', active_low: true } });
+  const model = TB.buildModel(cfg, ports, {});
+  const C = TB.uvmCustom(cfg, model);
+  assert.strictEqual(C.predict, 'queue');
+  assert.ok(/exp_q/.test(C.queueWrite) && /SB_LATENCY/.test(C.queueWrite));
+  assert.ok(/\(cycle - pushed\) != 1/.test(C.queueWrite), 'UVM pipeline latency uses pre-edge sampling');
+  assert.ok(/do_reset/.test(C.seqs) && /apply_reset/.test(C.seqs));
+});
+t('wizard UVM scoreboard is off until predict is written, and a zero-compare run is not a pass', () => {
+  const g = R('src/uvmgen.js').generate({ name: 'c', active: true, features: { scoreboard: true }, dut: { name: 'c', ports: [port('clk', 'input', 1), port('rst_n', 'input', 1), port('d', 'input', 4), port('q', 'output', 4)] } });
+  const sb = g.files['components/c_scoreboard.sv'];
+  assert.ok(/model_enabled = 0/.test(sb));
+  assert.ok(/NOT CHECKED/.test(sb));
+  assert.ok(/logic/.test(g.files['components/c_seq_item.sv']) && !/bit\s+q;/.test(g.files['components/c_seq_item.sv']));
+  const v = R('src/dv/uvmrun.js').verdict('UVM_ERROR : 0\nUVM_FATAL : 0\nseen=12 match=0 mismatch=0  (reference model disabled)', 0);
+  assert.strictEqual(v.status, 'NOT CHECKED');
+});
+t('UVM parse counts match+mismatch, not seen', () => {
+  const p = R('src/dv/external.js').parseUvmLog('seen=12 match=4 mismatch=1\nUVM_ERROR : 1\nUVM_FATAL : 0\n', null, 'smoke', false);
+  assert.strictEqual(p.checks, 5);
+});
+t('container path check looks for whitespace, not the letter s', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'dv', 'sim.js'), 'utf8');
+  assert.ok(/\\s/.test(src) && !/container && \/s\/\.test/.test(src));
+});
+t('nested -f lists expand', () => {
+  const F = R('src/dv/flist.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fl-'));
+  fs.writeFileSync(path.join(dir, 'inner.f'), 'a.sv\n');
+  fs.writeFileSync(path.join(dir, 'top.f'), '-f inner.f\nb.sv\n');
+  assert.deepStrictEqual(F.parse(fs.readFileSync(path.join(dir, 'top.f'), 'utf8'), dir).files, ['a.sv', 'b.sv']);
+});
+t('BYOT pass/fail patterns and zero evidence is NOT CHECKED', () => {
+  const B = R('src/dv/byot.js');
+  const cfg = { pass: 'TEST PASSED', fail: 'TEST FAILED' };
+  assert.strictEqual(B.verdict('TEST PASSED', 0, cfg).status, 'PASS');
+  assert.strictEqual(B.verdict('TEST FAILED', 0, cfg).status, 'FAIL');
+  assert.strictEqual(B.verdict('hello', 0, cfg).status, 'NOT CHECKED');
+  assert.strictEqual(B.fill('run {test} {seed}', 'smoke', 3), 'run smoke 3');
+});
+t('sign-off with a skipped step is not a plain Ready', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'dv', 'signoff.js'), 'utf8');
+  assert.ok(/Ready, except/.test(src) && /partial/.test(src));
+});
+
+t('zero checks is NOT CHECKED, never PASS', () => {
+  const Rnr = R('src/dv/runner.js');
+  assert.strictEqual(Rnr.parseSimLog('DVFLOW_RESULT NOT CHECKED errors=0 checks=0 reason=no_checks_executed').result, 'NOT CHECKED');
+  assert.strictEqual(Rnr.statusOf({ parsed: Rnr.parseSimLog('DVFLOW_RESULT PASS errors=0 checks=0'), code: 0 }, null), 'NOT CHECKED');
+  assert.strictEqual(Rnr.statusOf({ parsed: Rnr.parseSimLog('DVFLOW_RESULT PASS errors=0 checks=4'), code: 0 }, null), 'PASS');
+});
+t('slang reads a packed struct port when slang is installed', () => {
+  const S = R('src/slangparse.js');
+  if (!S.findSlang()) { console.log('       (slang not installed, skip)'); return; }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slang-u-'));
+  fs.writeFileSync(path.join(dir, 'dut.sv'), 'package my_pkg; typedef struct packed { logic [3:0] addr; logic [7:0] data; } req_t; endpackage\nmodule dut(input logic clk, input my_pkg::req_t req_i, output my_pkg::req_t req_o); assign req_o = req_i; endmodule\n');
+  const m = S.parseDut([path.join(dir, 'dut.sv')], 'dut');
+  assert.ok(m && !m.error, m && m.error);
+  const req = m.ports.find(p => p.name === 'req_i');
+  assert.ok(req && req.width === 12, JSON.stringify(req));
+});
+t('slang flattens an APB interface port', () => {
+  const S = R('src/slangparse.js');
+  if (!S.findSlang()) { console.log('       (slang not installed, skip)'); return; }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slang-i-'));
+  fs.writeFileSync(path.join(dir, 'dut.sv'), 'interface apb_if(input logic clk); logic psel, penable, pwrite; logic [7:0] paddr, pwdata, prdata; modport slave(input psel, penable, pwrite, paddr, pwdata, output prdata); endinterface\nmodule dut(input logic clk, apb_if.slave bus); assign bus.prdata = bus.paddr; endmodule\n');
+  const m = S.parseDut([path.join(dir, 'dut.sv')], 'dut');
+  assert.ok(m && !m.error, m && m.error);
+  assert.ok(m.ports.some(p => p.name === 'psel' && p.dir === 'input'), JSON.stringify(m.ports));
+  assert.ok(m.ports.some(p => p.name === 'prdata' && p.dir === 'output'), JSON.stringify(m.ports));
+});
+t('RAL from SystemRDL and IP-XACT', () => {
+  const Ral = R('src/dv/ralgen.js');
+  const rdl = Ral.parseRdl('addrmap blk { reg { field { sw=rw; } data[31:0]; } CTRL @0x0; reg { field { sw=rw; } data[31:0]; } STAT @0x4; }');
+  assert.strictEqual(rdl.regs.length, 2);
+  assert.ok(/blk_reg_block/.test(Ral.emit(rdl).files['blk_ral.sv']));
+  const xml = Ral.parseIpxact('<spirit:name>blk</spirit:name><spirit:register><spirit:name>CTRL</spirit:name><spirit:addressOffset>0x0</spirit:addressOffset></spirit:register>');
+  assert.strictEqual(xml.regs[0].name, 'CTRL');
+});
+t('multi-agent groups APB and AXI-Stream', () => {
+  const M = R('src/dv/multiagent.js');
+  const g = M.groups([{ name: 'psel' }, { name: 'penable' }, { name: 'pwrite' }, { name: 'paddr' }, { name: 'pwdata' }, { name: 'prdata' }, { name: 's_tvalid' }, { name: 's_tready' }, { name: 's_tdata' }]);
+  assert.ok(g.some(x => x.id === 'apb'));
+  assert.ok(g.some(x => x.id === 'axis'));
+  const files = M.generate('apb_regs', [{ name: 'pclk', dir: 'input', width: 1 }, { name: 'psel', dir: 'input', width: 1 }, { name: 'penable', dir: 'input', width: 1 }, { name: 'pwrite', dir: 'input', width: 1 }, { name: 'paddr', dir: 'input', width: 8 }, { name: 'pwdata', dir: 'input', width: 32 }, { name: 'prdata', dir: 'output', width: 32 }, { name: 'pready', dir: 'output', width: 1 }]).files;
+  assert.ok(/vif\.psel/.test(files['agents/apb_regs_apb_agent.sv']));
+  assert.ok(/do @\(posedge vif\.pclk\)/.test(files['agents/apb_regs_apb_agent.sv']));
+});
+t('generated UVM includes protocol agents in the package and env', () => {
+  const g = R('src/uvmgen.js').generate({ name: 'apb_regs', active: true, features: { scoreboard: true }, agents: [{ id: 'apb' }], dut: { name: 'apb_regs', ports: [port('pclk', 'input', 1), port('presetn', 'input', 1), port('psel', 'input', 1), port('penable', 'input', 1), port('paddr', 'input', 8), port('prdata', 'output', 32)] } });
+  const pkg = g.files['components/apb_regs_pkg.sv'] || g.files['apb_regs_pkg.sv'];
+  const env = g.files['components/apb_regs_env.sv'] || g.files['apb_regs_env.sv'];
+  assert.ok(/apb_regs_apb_agent/.test(pkg));
+  assert.ok(/apb_agt/.test(env));
+  assert.ok(/\+incdir\+agents/.test(g.files['tb.f']));
+});
+t('coverage hole drafts a sequence', () => {
+  const d = R('src/dv/hole.js').draft({ id: 'BIN-FULL', stimulus: 'fill the FIFO', cond: 'full' }, { dut: { top: 'fifo' } });
+  assert.ok(/fill the FIFO/.test(d.uvm) && /fifo_seq_item/.test(d.uvm));
+});
+t('farm wrap names LSF and Slurm', () => {
+  const F = R('src/dv/farm.js');
+  assert.strictEqual(F.farmOf({ farm: 'lsf' }), 'lsf');
+  assert.strictEqual(F.farmOf({ farm: 'slurm' }), 'slurm');
+  assert.strictEqual(F.farmOf({}), 'local');
+});
+t('async FIFO template is selected for two clocks', () => {
+  const id = R('src/dv/identify.js').identify({ name: 'async_fifo', ports: [{ name: 'wr_clk', dir: 'input', width: 1 }, { name: 'rd_clk', dir: 'input', width: 1 }, { name: 'full', dir: 'output', width: 1 }, { name: 'empty', dir: 'output', width: 1 }] }, '');
+  assert.strictEqual(id.template, 'async_fifo');
+});
+t('async FIFO testbench reads on rd_clk after a CDC wait', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'afifo-u-'));
+  fs.writeFileSync(path.join(dir, 'async_fifo.sv'), 'module async_fifo(input logic wr_clk, input logic rd_clk, input logic rst_n, input logic wr_en, input logic rd_en, input logic [7:0] wr_data, output logic [7:0] rd_data, output logic full, output logic empty); assign full=0; assign empty=1; assign rd_data=0; endmodule\n');
+  R('src/dv/demo.js').init(dir, 'async_fifo.sv', { top: 'async_fifo', mode: 'lightweight', engineSrc: path.join(__dirname, '..', 'src') });
+  const tb = fs.readFileSync(path.join(dir, 'tb_sv', 'tb_async_fifo.sv'), 'utf8');
+  assert.ok(/rd_clk/.test(tb) && /CDC wait/.test(tb));
+  assert.ok(/\.wr_clk\(clk\)/.test(tb) && /\.rd_clk\(rd_clk\)/.test(tb));
+  assert.ok(/wr_txn/.test(tb) && /m_do_wr = wr_txn/.test(tb));
+  assert.ok(!/in_wr_en = v_wr_en;\s*model_step/.test(tb));
+  assert.ok(/writes are driven on the wr_clk idle edge/.test(tb));
+});
+t('Xcelium adapter is registered and unvalidated', () => {
+  const sim = R('src/dv/sim.js');
+  assert.ok(sim.ADAPTERS.xcelium);
+  assert.strictEqual(sim.ADAPTERS.xcelium.caps().uvm, 'unvalidated');
+  assert.strictEqual(sim.ADAPTERS.vcs.caps().uvm, 'unvalidated');
+});
+t('demo prebuilt dashboard writes without a simulator', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-pre-'));
+  fs.copyFileSync(path.join(__dirname, '..', 'examples', 'demo', 'adder.sv'), path.join(dir, 'adder.sv'));
+  R('src/dv/demo.js').init(dir, 'adder.sv', { top: 'adder4', mode: 'lightweight', engineSrc: path.join(__dirname, '..', 'src') });
+  const p = R('src/dv/demo.js').writePrebuilt(dir);
+  assert.ok(fs.existsSync(p.report));
+  assert.ok(/All |failing|not checked/.test(fs.readFileSync(p.report, 'utf8')) || fs.readFileSync(p.report, 'utf8').includes('adder4'));
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

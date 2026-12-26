@@ -11,6 +11,9 @@
  *   dvflow rerun    --run <id|latest> --test t --seed s [--config c] [--waves 1]
  *   dvflow report   [--run <id|latest>]       dvflow capabilities       dvflow clean
  *   dvflow uvm      --sim questa|vcs|verilator [--test smoke] [--seed 1] [--count n]   run the generated UVM testbench
+ *   dvflow byot     [--file dvflow.byot.json] [--jobs n]   run the testbench you already have; moves no files
+ *   dvflow covmerge · dvflow ral --file regs.rdl · dvflow bisect --good <sha> --test smoke · dvflow hole --bin BIN-..
+ *   dvflow regress --farm local|lsf|slurm [--jobs n]
  *   dvflow generate --mode cocotb|pyuvm|all   ·   dvflow cocotb|pyuvm [--sim icarus|verilator] [--tests a,b] [--seed 1] [--cov both|code|functional] (Verilator collects code coverage by default)
  *   seeds (run / regress / uvm / cocotb / pyuvm): --seeds 7 | 1,5,9 | 0:100 | 0:100:10 | "random 50" | "1,2,10:20,random 5"
  *   dvflow init     --file <rtl.sv> [--top m] [--mode all]   one step from an RTL file to dvflow.json + every testbench
@@ -63,7 +66,7 @@ async function main() {
   const log = s => console.log(s);
   const settings = {};
   const override = {};
-  for (const id of ['questa', 'verilator', 'ghdl', 'icarus', 'vcs']) { const v = a[id + '-bin']; if (v && v !== '1') override[id] = { bin: v }; }
+  for (const id of ['questa', 'verilator', 'ghdl', 'icarus', 'vcs', 'xcelium']) { const v = a[id + '-bin']; if (v && v !== '1') override[id] = { bin: v }; }
   const container = require('./container');
   container.configure({ roots: [root], ...(a.toolchain && a.toolchain !== '1' ? { mode: a.toolchain } : {}) });
   let cancelled = false;
@@ -91,7 +94,7 @@ async function main() {
       return r.exitCode;
     }
     case 'regress': {
-      const r = await runner.regress(root, { sim: a.sim, suite: a.suite, tests: csv(a.tests), seeds: a.count && !(a.seeds && /[:]|rand/i.test(a.seeds)) ? seedList(csv(a.seeds) ? csv(a.seeds)[0] : 1, a.count) : seedsOf(a), bug: a.bug === '1', configs: csv(a.configs || (a.config && a.config !== 'default' ? a.config : null)), waves: a.waves, cov: a.cov, timeoutS: a.timeout && Number(a.timeout), log, token, settings, override });
+      const r = await runner.regress(root, { sim: a.sim, suite: a.suite, tests: csv(a.tests), seeds: a.count && !(a.seeds && /[:]|rand/i.test(a.seeds)) ? seedList(csv(a.seeds) ? csv(a.seeds)[0] : 1, a.count) : seedsOf(a), bug: a.bug === '1', configs: csv(a.configs || (a.config && a.config !== 'default' ? a.config : null)), waves: a.waves, cov: a.cov, timeoutS: a.timeout && Number(a.timeout), log, token, settings, override, farm: a.farm, parallel: a.jobs && Number(a.jobs), queue: a.queue && a.queue !== '1' ? a.queue : null });
       if (a.json) fs.writeFileSync(a.json, JSON.stringify(r, null, 2));
       if (a.junit) fs.writeFileSync(a.junit, runner.junit(r));
       return r.exitCode;
@@ -133,7 +136,7 @@ async function main() {
       if (a.sim && (a.bin || a['license-file'] || a['license-server'])) {
         u[a.sim] = u[a.sim] || {};
         if (a.bin) u[a.sim].bin = a.bin;
-        if (a['license-file'] || a['license-server']) { u[a.sim].license = u[a.sim].license || {}; u[a.sim].license[a.sim === 'vcs' ? 'SNPSLMD_LICENSE_FILE' : (a.sim === 'questa' ? 'MGLS_LICENSE_FILE' : 'LM_LICENSE_FILE')] = a['license-file'] || a['license-server']; }
+        if (a['license-file'] || a['license-server']) { u[a.sim].license = u[a.sim].license || {}; u[a.sim].license[a.sim === 'vcs' ? 'SNPSLMD_LICENSE_FILE' : a.sim === 'xcelium' ? 'CDS_LIC_FILE' : (a.sim === 'questa' ? 'MGLS_LICENSE_FILE' : 'LM_LICENSE_FILE')] = a['license-file'] || a['license-server']; }
         sim.saveUser(u);
       }
       log(`per-user simulator settings: ${sim.USER_FILE}`);
@@ -153,10 +156,14 @@ async function main() {
       }
       return 0;
     }
+    case 'byot': {
+      const r = await require('./byot').run(root, { file: a.file && a.file !== '1' ? a.file : null, parallel: a.jobs && Number(a.jobs), timeoutS: a.timeout && Number(a.timeout), log, token });
+      return r.exitCode;
+    }
     case 'uvm': {
-      // dvflow uvm --sim questa|vcs|verilator [--test smoke|<class>] [--tests a,b] [--seed 1] [--count n]
+      // dvflow uvm --sim questa|vcs|xcelium|verilator [--test smoke|<class>] [--tests a,b] [--seed 1] [--count n]
       const cfg = runner.loadConfig(root);
-      const r = await require('./uvmrun').run(root, cfg, { sim: a.sim, tests: csv(a.tests) || (a.test ? [a.test] : null), seeds: seedsOf(a, [1]), cov: a.cov, timeoutS: a.timeout && Number(a.timeout), log, token, override });
+      const r = await require('./uvmrun').run(root, cfg, { sim: a.sim, tests: csv(a.tests) || (a.test ? [a.test] : null), seeds: seedsOf(a, [1]), cov: a.cov, timeoutS: a.timeout && Number(a.timeout), log, token, override, parallel: a.jobs && Number(a.jobs) });
       return r.exitCode;
     }
     case 'init': {
@@ -231,9 +238,38 @@ async function main() {
       log(`${d.name}: ${r.files.length} files in ${r.root} (template ${r.template})`);
       return 0;
     }
+    case 'covmerge': {
+      const m = require('./covmerge').write(root);
+      log(fs.readFileSync(m.report, 'utf8').trim());
+      if (m.best) log(`most useful test: ${m.best.test} (${m.best.uniqueBins} unique bins)`);
+      return 0;
+    }
+    case 'ral': {
+      if (!a.file || a.file === '1') { log('ral needs --file <regs.rdl|regs.xml>'); return 3; }
+      const out = path.resolve(root, a.out && a.out !== '1' ? a.out : 'uvm/ral');
+      const r = require('./ralgen').generate(path.resolve(root, a.file), out);
+      log(`wrote UVM RAL for ${r.map.regs.length} register(s) to ${out}`);
+      return 0;
+    }
+    case 'bisect': {
+      const r = require('./bisect').run(root, { test: a.test, seed: a.seed, sim: a.sim, good: a.good && a.good !== '1' ? a.good : null, bad: a.bad && a.bad !== '1' ? a.bad : 'HEAD', log });
+      if (r.firstBad) log(`first bad commit: ${r.firstBad}`);
+      return r.exitCode;
+    }
+    case 'hole': {
+      const id = !a.run || a.run === 'latest' ? fs.readFileSync(path.join(root, 'runs', 'latest.txt'), 'utf8').trim() : a.run;
+      const res = JSON.parse(fs.readFileSync(path.join(root, 'runs', id, 'results.json'), 'utf8'));
+      const d = require('./hole').fromResults(res, a.bin);
+      const out = path.join(root, 'runs', id, 'holes', d.seq + '.sv');
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, d.uvm);
+      log(d.uvm);
+      log('wrote ' + out);
+      return 0;
+    }
     case 'clean': runner.clean(root); log('removed runs/'); return 0;
     default:
-      log(fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 21).map(l => l.replace(/^ \* ?/, '')).join('\n'));
+      log(fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 28).map(l => l.replace(/^ \* ?/, '')).join('\n'));
       return cmd === 'help' ? 0 : 3;
   }
 }

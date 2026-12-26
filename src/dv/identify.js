@@ -20,7 +20,7 @@ const LABELS = {
   alu: 'ALU', bus_regs: 'bus register block', mux: 'multiplexer', demux: 'demultiplexer', encoder: 'encoder', priority_encoder: 'priority encoder', decoder: 'decoder',
   code_converter: 'code converter', parity: 'parity generator/checker', crc: 'CRC', hamming: 'Hamming code', dff: 'flip-flop / register', latch: 'latch',
   shift_register: 'shift register', counter: 'counter', updown_counter: 'up/down counter', lfsr: 'LFSR', pc: 'program counter', register_file: 'register file',
-  memory: 'memory', fifo: 'FIFO', pipeline: 'valid/ready pipeline', fsm: 'state machine', custom: 'custom design'
+  memory: 'memory', fifo: 'FIFO', async_fifo: 'asynchronous FIFO', pipeline: 'valid/ready pipeline', fsm: 'state machine', custom: 'custom design'
 };
 
 const strip = t => String(t || '').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*$/gm, ' ');
@@ -109,6 +109,7 @@ function identify(mod, text) {
   if (seq) {
     const hasAddr = has(/^(addr|address|adr|waddr|raddr|a)$/);
     if (nm(/lifo|stack/)) add('custom', 14, 'LIFO / stack (last in, first out)');
+    if ((has(/^(wr_clk|clk_wr|wclk)$/) && has(/^(rd_clk|clk_rd|rclk)$/)) || nm(/async_?fifo|afifo/)) add('async_fifo', 16, 'separate write and read clocks');
     if (nm(/fifo|queue/) || (has(/^full$/) && has(/^empty$/))) add('fifo', 10, 'FIFO name / full and empty flags');
     if ((hasIn(/^(ra1|ra2|rs1|rs2|raddr1|raddr2|rd_addr1|rd_addr2|read_reg1|read_reg2)$/) && hasIn(/^(wa|rd|waddr|wr_addr|write_reg)$/)) || nm(/reg_?file|regfile|register_?file/)) add('register_file', 11, 'two read-address ports and a write port');
     if (!nm(/fifo/) && (nm(/ram|rom|mem|sram/) || (hasAddr && hasIn(/^(we|wr_en|wen|write_en|wr)$/)))) add('memory', 9, 'address + write-enable ports');

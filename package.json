@@ -2,7 +2,7 @@
   "name": "10xengineer-eda",
   "displayName": "10x EDA: Verilog, SystemVerilog, UVM, SV_Tb, UVM_Tb, Waveform Analyzer, RTL, FSM viewer",
   "description": "Verilog, SystemVerilog (SV), UVM and RTL verification in VS Code: testbenches from RTL, waveforms and waves (VCD), cocotb, Icarus, Verilator, Questa, ModelSim and VCS, coverage, formal and sign-off.",
-  "version": "0.29.13",
+  "version": "0.31.0",
   "publisher": "WaseemAbbas",
   "repository": {
     "type": "git",
@@ -588,6 +588,32 @@
         "title": "Run Regression",
         "category": "10x EDA",
         "icon": "$(run-all)"
+      },
+      {
+        "command": "tenxDebug.dv.runExisting",
+        "title": "Run Existing Testbench",
+        "category": "10x EDA",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "tenxDebug.dv.covmerge",
+        "title": "Merge Coverage",
+        "category": "10x EDA"
+      },
+      {
+        "command": "tenxDebug.dv.bisect",
+        "title": "Git Bisect Failing Test",
+        "category": "10x EDA"
+      },
+      {
+        "command": "tenxDebug.dv.hole",
+        "title": "Draft Sequence for Coverage Hole",
+        "category": "10x EDA"
+      },
+      {
+        "command": "tenxDebug.dv.ral",
+        "title": "Generate UVM RAL from Register File",
+        "category": "10x EDA"
       },
       {
         "command": "tenxDebug.dv.openDashboard",

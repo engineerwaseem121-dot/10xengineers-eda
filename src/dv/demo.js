@@ -98,4 +98,46 @@ function restore(root, cfg) {
 }
 const bugActive = (root, cfg) => fs.existsSync(path.resolve(root, cfg.dut.files[0]) + '.orig');
 
-module.exports = { proposeConfig, init, injectBug, restore, bugActive };
+/** Write a finished dashboard from recorded results so the demo opens without Docker or a simulator. */
+function writePrebuilt(root) {
+  const cfg = runner.loadConfig(root);
+  const dut = tbgen.resolveDut(cfg, root, {}, f => fs.readFileSync(f, 'utf8'));
+  const model = tbgen.buildModel(cfg, dut.ports, dut.paramValues);
+  const runId = '20261223-120000';
+  const runDir = path.join(root, 'runs', runId);
+  fs.mkdirSync(path.join(runDir, 'tests', 'default', 'smoke', '1'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'config.json'), JSON.stringify(cfg, null, 2));
+  const bins = (model.bins || []).map((b, i) => ({
+    id: b.id, scenario: b.scenario, desc: b.desc, cond: b.cond, stimulus: b.stimulus,
+    hits: i === 0 ? 0 : 3, state: i === 0 ? 'unhit' : 'hit',
+    contributors: i === 0 ? [] : [{ test: 'smoke', seed: 1, config: 'default', hits: 3 }],
+    attribution: 'prebuilt demo', waiver: null, scenarioTitle: '', scenarioTest: 'smoke',
+    suggestion: i === 0 ? { kind: 'new stimulus may be needed', reason: 'This bin is empty in the prebuilt demo so the hole-to-sequence draft can be opened.', stimulus: b.stimulus } : null
+  }));
+  const hit = bins.filter(b => b.state === 'hit').length;
+  const pct = bins.length ? Math.round(hit * 10000 / bins.length) / 100 : null;
+  const runs = [
+    { config: 'default', test: 'smoke', seed: 1, params: {}, status: 'PASS', stage: null, nextAction: null, time: 0.12, code: 0, dir: 'tests/default/smoke/1', command: 'prebuilt demo', errors: 0, checks: 8, firstError: null, classification: null, failureDir: null, signature: null, waves: false, scenarios: {}, bins: Object.fromEntries(bins.map(b => [b.id, b.hits])) },
+    { config: 'default', test: 'random', seed: 2, params: {}, status: 'FAIL', stage: 'test', nextAction: 'Open the failure group and the triage notes.', time: 0.2, code: 0, dir: 'tests/default/random/2', command: 'prebuilt demo', errors: 1, checks: 8, firstError: 'sum expected 0x9 got 0x8 @40ns (SC-ADD-001)', classification: { kind: 'mismatch', label: 'Scoreboard mismatch', stage: 'test' }, failureDir: 'failures/random/2', signature: 'mismatch:sum:SC-ADD-001', waves: false, scenarios: {}, bins: {} }
+  ];
+  fs.mkdirSync(path.join(runDir, 'failures', 'random', '2'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'failures', 'random', '2', 'triage.md'), '# Triage\n\nScoreboard mismatch on `sum`. This is a prebuilt demo result, not a live simulation.\n');
+  fs.writeFileSync(path.join(runDir, 'tests', 'default', 'smoke', '1', 'sim.log'), 'DVFLOW_RESULT PASS errors=0 checks=8\n');
+  const res = {
+    meta: { runId, started: '2026-12-23T12:00:00.000Z', finished: '2026-12-23T12:00:02.000Z', root, dut: cfg.dut.top, template: cfg.template, language: 'sv', simulator: 'icarus', simLabel: 'prebuilt demo (no simulator)', simVersion: '', simAvailable: true, simReason: '', simSource: 'prebuilt', suite: 'full', tests: cfg.tests, seeds: [1, 2], configs: ['default'], waves: false, coverage: { code: false, functional: true, mode: 'functional' }, capabilities: {}, unsupported: [], host: 'demo' },
+    totals: { runs: 2, pass: 1, fail: 1, timeout: 0, error: 0, incomplete: 0, blocked: 0, license: 0, cancelled: 0, notChecked: 0 },
+    runs, builds: [{ config: 'default', params: {}, failed: false, blocked: false, errors: [], commands: ['prebuilt'], log: 'build/default/build.log' }],
+    coverage: { functional: { pct }, types: [{ type: 'Functional (testbench bins)', state: 'reported', pct, hit, total: bins.length, note: 'prebuilt demo results' }] },
+    bins, scenarios: (model.scenarios || []).map(s => ({ ...s, execution: 'passed', coverage: 'partial', planned: false, runs: [] })),
+    requirements: (model.requirements || []).map(q => ({ id: q.id, text: q.text, scenarios: (model.scenarios || []).filter(s => s.req === q.id).map(s => s.id), execution: 'passed', coveragePct: pct })),
+    signatures: [{ signature: 'mismatch:sum:SC-ADD-001', kind: 'Scoreboard mismatch', first: runs[1].firstError, runs: [{ test: 'random', seed: 2, config: 'default', failureDir: 'failures/random/2' }] }],
+    comparison: null, waivers: []
+  };
+  fs.writeFileSync(path.join(runDir, 'results.json'), JSON.stringify(res, null, 2));
+  fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'runs', 'latest.txt'), runId + '\n');
+  const report = require('./report').write(root, res);
+  return { runId, report };
+}
+
+module.exports = { proposeConfig, init, injectBug, restore, bugActive, writePrebuilt };

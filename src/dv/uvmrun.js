@@ -12,7 +12,7 @@ const path = require('path');
 const sim = require('./sim');
 const runner = require('./runner');
 
-const UVM_SIMS = ['questa', 'vcs', 'verilator'];
+const UVM_SIMS = ['questa', 'vcs', 'verilator', 'xcelium'];
 
 /** UVM test classes declared in uvm/<top>_tests.sv (excluding the base test). */
 function listTests(root, cfg) {
@@ -90,6 +90,12 @@ function steps(simId, t, ctx) {
       run: { stage: 'simulate', cmd: simv, args: [`+UVM_TESTNAME=${test}`, `+ntb_random_seed=${seed}`, '+UVM_VERBOSITY=UVM_MEDIUM'], cwd: runDir }
     };
   }
+  if (simId === 'xcelium') {
+    return {
+      build: [{ stage: 'compile', cmd: t.xrun, args: ['-elaborate', '-uvm', '-sv', '-timescale', '1ns/1ps', '-f', list, '-top', 'tb_top', '-xmlibdirname', path.join(runDir, 'xcelium.d')], cwd: compileCwd }],
+      run: { stage: 'simulate', cmd: t.xrun, args: ['-R', '-xmlibdirname', path.join(runDir, 'xcelium.d'), `+UVM_TESTNAME=${test}`, `+svseed=${seed}`, '+UVM_VERBOSITY=UVM_MEDIUM'], cwd: runDir }
+    };
+  }
   if (simId === 'verilator') {
     const home = ctx.container ? '/opt/uvm' : findUvmHome();     // the container image ships UVM at /opt/uvm
     if (!ctx.container && !home) {
@@ -120,8 +126,13 @@ function verdict(text, code, killedBy) {
   const ne = +e[1], nf = +f[1];
   if (ne || nf) {
     const first = text.split(/\r?\n/).find(l => /UVM_(ERROR|FATAL)\s+\S+\(\d+\)|UVM_(ERROR|FATAL) @/.test(l));
+    if (/NOT CHECKED|reference model is not implemented|scoreboard made no comparisons/i.test(text))
+      return { status: 'NOT CHECKED', why: first ? first.trim() : 'the scoreboard made no comparisons' };
     return { status: 'FAIL', why: `UVM_ERROR=${ne} UVM_FATAL=${nf}${first ? ' — ' + first.trim() : ''}` };
   }
+  const sb = /seen=(\d+)\s+match=(\d+)\s+mismatch=(\d+)/.exec(text);
+  if (sb && (+sb[2] + +sb[3] === 0)) return { status: 'NOT CHECKED', why: 'scoreboard made no comparisons' };
+  if (/reference model disabled/i.test(text)) return { status: 'NOT CHECKED', why: 'reference model disabled' };
   return { status: 'PASS', why: 'UVM_ERROR=0 UVM_FATAL=0' };
 }
 
@@ -192,28 +203,65 @@ async function run(root, cfg, o) {
   // one build per run (the library / executable is test-independent)
   const buildDir = path.join(runBase, 'build');
   fs.mkdirSync(buildDir, { recursive: true });
+  const cache = require('./uvmcache');
+  const cacheKey = cache.key(root, uvmDir, simId, (det.version || '') + (cov ? 'cov' : ''));
   const plan = steps(simId, det.tools, { uvmDir, compileCwd, list, runDir: buildDir, test: tests[0], seed: seeds[0], cov, vplan, container: det.container });
   if (det.container) { plan.build.forEach(s => { s.container = true; }); log(`[toolchain] ${det.source}`); }
   const buildLog = path.join(buildDir, 'compile.log');
   const results = [];
-  for (const s of plan.build) {
-    log(`[build] ${s.stage}: ${[s.cmd, ...s.args].join(' ')}`);
-    // compiling UVM (especially on Verilator) takes far longer than a simulation: separate, generous build timeout
-    const r = await runner.runProc(s, buildLog, Math.max(timeoutMs, (o.buildTimeoutS || 1800) * 1000), o.token, env, simId);
-    if (r.code !== 0 || r.killedBy || r.error) {
-      const txt = fs.existsSync(buildLog) ? fs.readFileSync(buildLog, 'utf8') : '';
-      const d = sim.diagnose(txt);
-      const why = r.killedBy ? r.killedBy : d ? d.lines[0] : (r.error || `exit code ${r.code}`);
-      log(`[build] FAILED: ${why}\n        log: ${buildLog}`);
-      for (const t of tests) for (const seed of seeds) results.push({ test: t, seed, status: d && d.kind === 'license' ? 'BLOCKED' : 'ERROR', why: 'build: ' + why, log: buildLog });
-      return finish(root, runBase, runId, simId, det, results, log, null, { cfg, buildLog, commands: plan.build.map(x => [x.cmd, ...x.args].join(' ')), failed: true, started: t0, cov });
+  const objCtr = det.container && simId === 'verilator' ? '/tmp/tenx-obj/' + path.basename(runBase) : null;
+  const cachedSimHost = path.join(cache.dirFor(cacheKey), 'sim');
+  const marker = det.container && simId === 'verilator' ? 'sim' : (simId === 'verilator' ? (sim.IS_WIN ? 'obj_dir/sim.exe' : 'obj_dir/sim') : 'READY');
+  const buildTimeout = Math.max(timeoutMs, (o.buildTimeoutS || 1800) * 1000);
+  const runBuild = async steps => {
+    for (const s of steps) {
+      log(`[build] ${s.stage}: ${[s.cmd, ...s.args].join(' ')}`);
+      const r = await runner.runProc(s, buildLog, buildTimeout, o.token, env, simId);
+      if (r.code !== 0 || r.killedBy || r.error) {
+        const txt = fs.existsSync(buildLog) ? fs.readFileSync(buildLog, 'utf8') : '';
+        const d = sim.diagnose(txt);
+        const why = r.killedBy ? r.killedBy : d ? d.lines[0] : (r.error || `exit code ${r.code}`);
+        log(`[build] FAILED: ${why}\n        log: ${buildLog}`);
+        for (const t of tests) for (const seed of seeds) results.push({ test: t, seed, status: d && d.kind === 'license' ? 'BLOCKED' : 'ERROR', why: 'build: ' + why, log: buildLog });
+        return false;
+      }
     }
+    return true;
+  };
+  if (cache.hit(cacheKey, marker)) {
+    if (det.container && objCtr) {
+      const ct = require('./container');
+      const staged = path.join(buildDir, 'sim');
+      fs.copyFileSync(cachedSimHost, staged);
+      const ok = await runBuild([
+        { stage: 'compile', cmd: 'ctr:mkdir', args: ['-p', objCtr], cwd: compileCwd, container: true },
+        { stage: 'compile', cmd: 'ctr:cp', args: ['-f', ct.toCtr(staged), objCtr + '/sim'], cwd: compileCwd, container: true },
+        { stage: 'compile', cmd: 'ctr:chmod', args: ['+x', objCtr + '/sim'], cwd: compileCwd, container: true }
+      ]);
+      if (!ok) return finish(root, runBase, runId, simId, det, results, log, null, { cfg, buildLog, commands: plan.build.map(x => [x.cmd, ...x.args].join(' ')), failed: true, started: t0, cov });
+    } else cache.restore(cacheKey, buildDir);
+    log(`[build] reused cached UVM library ${cacheKey} (UVM sources were not compiled again)`);
+  } else if (!(await runBuild(plan.build))) {
+    return finish(root, runBase, runId, simId, det, results, log, null, { cfg, buildLog, commands: plan.build.map(x => [x.cmd, ...x.args].join(' ')), failed: true, started: t0, cov });
   }
   log('[build] ok');
+  try {
+    if (det.container && objCtr) {
+      fs.mkdirSync(cache.dirFor(cacheKey), { recursive: true });
+      const ct = require('./container');
+      const staged = path.join(buildDir, 'sim');
+      await runner.runProc({ stage: 'compile', cmd: 'ctr:cp', args: ['-f', objCtr + '/sim', ct.toCtr(staged)], cwd: compileCwd, container: true }, buildLog, 60000, o.token, env, simId);
+      if (fs.existsSync(staged)) fs.copyFileSync(staged, cachedSimHost);
+    } else cache.save(cacheKey, buildDir);
+  } catch (e) { log('# UVM cache not saved: ' + e.message); }
 
   const wavesMode = runner.wavesModeOf(o.waves, cfg.options.waves);   // all | fail (default: rerun failing tests with +WAVES) | none
-  for (const t of tests) for (const seed of seeds) {
-    if (o.token && o.token.isCancellationRequested) { results.push({ test: t, seed, status: 'INCOMPLETE', why: 'cancelled' }); continue; }
+  const jobs = [];
+  for (const t of tests) for (const seed of seeds) jobs.push({ t, seed });
+  const nJobs = runner.jobCount(o, det.container);
+  if (nJobs > 1) log(`[uvm] ${jobs.length} job(s), ${nJobs} at a time`);
+  const jobResults = await runner.mapPool(jobs, nJobs, async ({ t, seed }) => {
+    if (o.token && o.token.isCancellationRequested) return { test: t, seed, status: 'INCOMPLETE', why: 'cancelled' };
     const rd = path.join(runBase, t, String(seed));
     fs.mkdirSync(rd, { recursive: true });
     const covFile = vplan && vplan.args.includes('--coverage') ? path.join(rd, 'coverage.dat') : '';
@@ -232,9 +280,10 @@ async function run(root, cfg, o) {
       await runner.runProc(ws, path.join(rd, 'sim_waves.log'), timeoutMs, o.token, env, simId);
       wavesOnFailure = fs.existsSync(path.join(rd, 'waves.vcd'));
     }
-    results.push({ test: t, seed, status: v.status, why: v.why, log: lf, ms: r.ms, ucdb: fs.existsSync(ucdb) ? ucdb : null });
     log(`[${v.status.padEnd(10)}] ${t} seed=${seed} (${((r.ms || 0) / 1000).toFixed(2)}s) ${v.status === 'PASS' ? '' : '— ' + v.why}${wavesOnFailure ? '  [waves.vcd written for this failure]' : ''}`);
-  }
+    return { test: t, seed, status: v.status, why: v.why, log: lf, ms: r.ms, ucdb: fs.existsSync(ucdb) ? ucdb : null };
+  });
+  jobResults.forEach(r => results.push(r));
   let coverage = null;
   if (cov && simId === 'questa') {
     let dutModules = [];
@@ -254,7 +303,7 @@ async function run(root, cfg, o) {
 
 function finish(root, runBase, runId, simId, det, results, log, coverage, ctx) {
   const pass = results.filter(r => r.status === 'PASS').length;
-  const bad = results.some(r => r.status === 'FAIL' || r.status === 'TIMEOUT');
+  const bad = results.some(r => r.status === 'FAIL' || r.status === 'TIMEOUT' || r.status === 'NOT CHECKED');
   const exitCode = pass === results.length ? 0 : bad ? 1 : 2;
   const res = { runId, runDir: runBase, sim: simId, simLabel: det.adapter.label, simVersion: det.version, results, totals: { runs: results.length, pass }, coverage };
   fs.writeFileSync(path.join(runBase, 'uvm_results.json'), JSON.stringify(res, null, 2));

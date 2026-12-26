@@ -91,3 +91,11 @@ try {
 } finally { $zip.Dispose() }
 
 Write-Host "Built $out  ($id, $($files.Count) files)"
+
+# Desktop\10x-EDA-latest always holds only the newest package, for Marketplace upload.
+$desk = Join-Path ([Environment]::GetFolderPath('Desktop')) '10x-EDA-latest'
+New-Item -ItemType Directory -Force $desk | Out-Null
+Get-ChildItem $desk -Filter '*.vsix' -ErrorAction SilentlyContinue | Remove-Item -Force
+$deskOut = Join-Path $desk (Split-Path $out -Leaf)
+Copy-Item $out $deskOut -Force
+Write-Host "Latest release: $deskOut"

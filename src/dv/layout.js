@@ -33,7 +33,7 @@ const path = require('path');
 
 const PLAN_DIR = 'testplan';
 // tb_top + tb.f live at the testbench root. Each testbench builds from sim/ into sim/out/<simulator>/.
-const UVM_SUBDIRS = ['components', 'sequences', 'tests', 'sim'];
+const UVM_SUBDIRS = ['components', 'sequences', 'tests', 'agents', 'sim'];
 /** pyuvm mirrors the UVM layout, including sim/Makefile and sim/out/<simulator>/. */
 const PYUVM_SUBDIRS = ['components', 'sequences', 'tests', 'sim'];
 
